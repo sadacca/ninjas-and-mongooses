@@ -45,6 +45,37 @@ export class Entity {
       y: floorTop + this.z - this.y,
     };
   }
+
+  // Base damage application. Hit reactions (hitstop, flash, knockback) are
+  // layered on top of this in combat.js / Commit 10.
+  takeDamage(amount) {
+    if (!this.alive) return;
+    this.hp -= amount;
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.alive = false;
+    }
+  }
+}
+
+// A stationary, undying target used to verify hit detection in isolation
+// (Commit 9's acceptance criteria). Not used once real enemies exist.
+export class TrainingDummy extends Entity {
+  constructor(opts = {}) {
+    super({ w: 16, h: 24, ...opts });
+    this.hp = 9999;
+    this.maxHp = 9999;
+    this.hitCount = 0;
+  }
+
+  update() {
+    // Deliberately does not move or clamp — it's a fixed target.
+  }
+
+  takeDamage(amount) {
+    this.hitCount++;
+    this.hp -= amount;
+  }
 }
 
 // Sorts entities by z ascending, so lower z (nearer camera) draws last (on top).

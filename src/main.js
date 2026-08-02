@@ -1,10 +1,11 @@
 // Boot, canvas setup, fixed-timestep game loop.
 
 import { tickInput, getActionState } from './input.js';
-import { depthSort } from './entity.js';
+import { depthSort, TrainingDummy } from './entity.js';
 import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR } from './data.js';
 import { Player } from './player.js';
 import { drawSprite } from './gfx.js';
+import { getAttackHitbox, getHurtbox, resolveHits, drawBox } from './combat.js';
 
 const camera = { x: 0 };
 
@@ -23,16 +24,40 @@ let fpsLastSample = performance.now();
 let fpsDisplay = 0;
 
 const player1 = new Player('kage', 1, { x: 120, z: 24 });
-const entities = [player1];
+const dummy = new TrainingDummy({ x: 135, z: 24 });
+const entities = [player1, dummy];
 
 // Exposed for local debugging/inspection only; not used by game logic.
-window.__game = { player1, entities };
+window.__game = { player1, dummy, entities };
+
+let debugBoxes = false;
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'F1') {
+    debugBoxes = !debugBoxes;
+    e.preventDefault();
+  }
+});
+
+function resolveCombat() {
+  for (const attacker of entities) {
+    if (!(attacker instanceof Player)) continue;
+    if (!attacker.hitboxActive) continue;
+    const hitbox = getAttackHitbox(attacker, attacker.stats.reach);
+    const targets = entities.filter((e) => e !== attacker);
+    const newlyHit = resolveHits(hitbox, targets, attacker.hitTargets);
+    for (const target of newlyHit) {
+      attacker.hitTargets.add(target);
+      target.takeDamage(attacker.currentAttackDamage());
+    }
+  }
+}
 
 function update(dt) {
   // tickInput() ages the buffer and clears justPressed()'s one-frame flag;
   // it must run after entities have had a chance to read this frame's
   // input, not before, or justPressed() would always read false.
   for (const e of entities) e.update(dt);
+  resolveCombat();
   tickInput();
 }
 
@@ -58,13 +83,30 @@ function render() {
 
   for (const e of depthSort(entities)) {
     const pos = e.screenPos(camera, FLOOR.TOP);
-    const flip = e.facing < 0;
-    drawSprite(ctx, e.getSprite(), pos.x - e.w / 2, pos.y - e.h, flip);
+    if (e instanceof Player) {
+      const flip = e.facing < 0;
+      drawSprite(ctx, e.getSprite(), pos.x - e.w / 2, pos.y - e.h, flip);
+    } else {
+      // TrainingDummy: simple placeholder box until enemies exist (Commit 13).
+      ctx.fillStyle = '#9040a8';
+      ctx.fillRect(pos.x - e.w / 2, pos.y - e.h, e.w, e.h);
+    }
+  }
+
+  if (debugBoxes) {
+    for (const e of entities) {
+      drawBox(ctx, getHurtbox(e), camera, FLOOR.TOP, '#4ca832');
+      if (e instanceof Player && e.hitboxActive) {
+        drawBox(ctx, getAttackHitbox(e, e.stats.reach), camera, FLOOR.TOP, '#d03030');
+      }
+    }
   }
 
   ctx.font = '8px monospace';
   ctx.fillStyle = '#00ff00';
   ctx.fillText(`FPS: ${fpsDisplay}`, 4, 10);
+  ctx.fillStyle = '#f0c090';
+  ctx.fillText(`Dummy HP: ${dummy.hp} (hits: ${dummy.hitCount})`, 4, 40);
 
   renderInputDebug();
 }

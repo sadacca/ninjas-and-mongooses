@@ -57,6 +57,7 @@ export class Player extends Entity {
     this.attackDuration = 0;
     this.comboCooldownTimer = 0; // frames since the combo chain last had input
     this.hitboxActive = false;   // true only during the attack's active frame window
+    this.hitTargets = new Set(); // targets already hit by the current attack instance
   }
 
   update(dt) {
@@ -82,6 +83,14 @@ export class Player extends Entity {
     this.animFrame = 0;
     this.animTimer = 0;
     this.comboCooldownTimer = 0;
+    this.hitTargets.clear();
+  }
+
+  // Current combo hit's damage, per §1.2's comboDamage table (index 0/1/2
+  // for hits 1/2/3). Returns 0 if not currently attacking.
+  currentAttackDamage() {
+    if (!this.attacking || this.comboStep < 1) return 0;
+    return this.stats.comboDamage[this.comboStep - 1];
   }
 
   handleAttack() {
