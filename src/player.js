@@ -3,9 +3,10 @@
 // Commit 11: jump attack, dash, dash attack.
 
 import { Entity } from './entity.js';
-import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES, GRAB, CONSTRICTOR_AI, SPECIAL, SUPER } from './data.js';
+import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES, GRAB, CONSTRICTOR_AI, SPECIAL, SUPER, HUD } from './data.js';
 import { isDown, justPressed, isBuffered, consumeBuffered } from './input.js';
 import { getAttackHitbox, getHurtbox, boxesOverlap, requestShake, requestFlash } from './combat.js';
+import * as audio from './audio.js';
 import {
   KAGE_IDLE, KAGE_WALK, KAGE_JUMP_RISE, KAGE_JUMP_FALL, KAGE_LAND,
   KAGE_ATTACK1, KAGE_ATTACK2, KAGE_ATTACK3, KAGE_JUMP_ATTACK,
@@ -77,6 +78,9 @@ export class Player extends Entity {
     this.hp = stats.health;
     this.maxHp = stats.health;
     this.score = 0; // formalized further in Commit 30
+    this.lives = HUD.START_LIVES;
+    this._reviveInvincibleTimer = 0; // set by respawn() (§3 Commit 27)
+    this.tookDamageThisStage = false; // §3 Commit 30's no-damage stage bonus
     this.state = 'idle';
     this.animFrame = 0;
     this.animTimer = 0;
@@ -124,7 +128,19 @@ export class Player extends Entity {
 
   // Called by Entity.update() only when not frozen (hitstop), hitstunned, or
   // knocked down — those shared reactions live in entity.js.
+  //
+  // A dead player still reaches here once their death-blow knockdown/getup
+  // finishes (Entity doesn't gate on `alive`) — postPhysics() below either
+  // respawns them immediately (lives remaining) or leaves them here inert
+  // for the rest of the stage attempt (out of lives, §3 Commit 27).
   updateBehavior(dt) {
+    if (!this.alive) {
+      this.vx = 0;
+      this.vz = 0;
+      this.moving = false;
+      this.state = 'knockdown';
+      return;
+    }
     this.frameCounter++;
     if (this.grabbing) {
       this.updateGrabbing();
@@ -162,6 +178,7 @@ export class Player extends Entity {
   }
 
   startSuper() {
+    audio.sfxSuper();
     this.superMeter = 0; // empties the instant it's spent
     this.superActive = true;
     this.superTimer = 0;
@@ -198,13 +215,21 @@ export class Player extends Entity {
     return null;
   }
 
-  // Super meter resets on death (§3 Commit 19).
+  // Super meter resets on death (§3 Commit 19); a life is spent too. Also
+  // marks the no-damage-bonus (§3 Commit 30) forfeited for this stage —
+  // main.js's loadStage() clears the flag back to false on entry.
   takeDamage(amount) {
+    const wasAlive = this.alive;
     super.takeDamage(amount);
-    if (!this.alive) this.superMeter = 0;
+    if (amount > 0) this.tookDamageThisStage = true;
+    if (wasAlive && !this.alive) {
+      this.superMeter = 0;
+      this.lives = Math.max(0, this.lives - 1);
+    }
   }
 
   startSpecial() {
+    audio.sfxSpecial();
     const cost = this.stats.special.hpCost;
     this.hp = Math.max(0, this.hp - cost);
     if (this.hp <= 0) this.alive = false;
@@ -419,8 +444,24 @@ export class Player extends Entity {
   }
 
   postPhysics(dt) {
+    // Revive with a life in reserve the instant the death-blow's knockdown
+    // finishes (§3 Commit 27); with none left, they stay knocked down for
+    // main.js's allPlayersOut() check to notice.
+    if (!this.alive && !this.knockedDown && this.lives > 0) this.respawn();
+    if (this._reviveInvincibleTimer > 0) {
+      this._reviveInvincibleTimer--;
+      if (this._reviveInvincibleTimer <= 0) this.invincible = false;
+    }
     if (!this.knockedDown && this.hurtTimer <= 0) this.resolveLanding();
     this.advanceAnimation();
+  }
+
+  respawn() {
+    this.hp = this.maxHp;
+    this.alive = true;
+    this.superMeter = 0;
+    this.invincible = true;
+    this._reviveInvincibleTimer = 60;
   }
 
   // Returns true if the next ground-combo hit can start now (cancel window).
@@ -430,6 +471,7 @@ export class Player extends Entity {
   }
 
   startAttack(step) {
+    audio.sfxPunch();
     this.comboStep = step;
     this.attacking = true;
     this.attackTimer = 0;
@@ -444,6 +486,7 @@ export class Player extends Entity {
   }
 
   startJumpAttack() {
+    audio.sfxPunch();
     this.attacking = true;
     this.isJumpAttacking = true;
     this.comboStep = 0;
@@ -457,6 +500,7 @@ export class Player extends Entity {
   }
 
   startDashAttack() {
+    audio.sfxPunch();
     this.dashing = false;
     this.attacking = true;
     this.comboStep = 0;
@@ -488,6 +532,7 @@ export class Player extends Entity {
         const stillAirborne = this.y > 0 || this.vy > 0;
         this.hitboxActive = this.attackTimer >= SPECIAL_MOVES.JUMP_ATTACK_ACTIVE_START_FRAME && stillAirborne;
         if (!stillAirborne) {
+          if (this.hitTargets.size === 0) audio.sfxWhiff();
           this.attacking = false;
           this.isJumpAttacking = false;
           this.hitboxActive = false;
@@ -505,6 +550,7 @@ export class Player extends Entity {
       }
 
       if (this.attackTimer >= this.attackDuration) {
+        if (this.hitTargets.size === 0) audio.sfxWhiff();
         this.attacking = false;
         this.hitboxActive = false;
         this.comboCooldownTimer = 0;
@@ -622,6 +668,7 @@ export class Player extends Entity {
     else if (ix < 0) this.facing = -1;
 
     if (!this.airborne && justPressed(p, 'jump')) {
+      audio.sfxJump();
       this.vy = this.jumpVelocity;
       this.airborne = true;
     }
@@ -644,6 +691,7 @@ export class Player extends Entity {
       return;
     }
     if (this.airborne && this.y <= 0) {
+      audio.sfxLand();
       this.airborne = false;
       this.landRecoveryTimer = PLAYER_MOVEMENT.LAND_RECOVERY_FRAMES;
       this.state = 'land';

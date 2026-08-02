@@ -1,8 +1,10 @@
-// Boot, canvas setup, fixed-timestep game loop.
+// Boot, canvas setup, fixed-timestep game loop, and the scene state machine
+// (§3 Commit 27): Title -> Select -> Gameplay -> (Paused/Stage Clear/Game
+// Over) -> Victory.
 
-import { tickInput, getActionState, justPressed } from './input.js';
-import { depthSort, TrainingDummy, Projectile, Breakable, Pickup } from './entity.js';
-import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL, SPAWN, SUPER, PICKUP } from './data.js';
+import { tickInput, pollGamepads, getActionState, justPressed } from './input.js';
+import { depthSort, Projectile, Breakable, Pickup } from './entity.js';
+import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL, SPAWN, SUPER, PICKUP, HUD, SCORE } from './data.js';
 import { Player } from './player.js';
 import { Enemy, createEnemy, updateAggressionGovernor } from './enemy.js';
 import { drawSprite, drawSpriteSilhouette } from './gfx.js';
@@ -10,17 +12,26 @@ import {
   getAttackHitbox, getHurtbox, boxesOverlap, resolveHits, drawBox, applyHit,
   tickShake, getShakeOffset, tickFlash, getFlashAlpha,
 } from './combat.js';
-import { buildStage1, updateCamera, drawStage, lockCamera, unlockCamera } from './stage.js';
-import { CRATE, BARREL, SUSHI_ICON, SCROLL_ICON, COIN_ICON } from './sprites.js';
+import { buildStage1, buildStage2, buildStage3, buildStage4, updateCamera, drawStage, lockCamera, unlockCamera } from './stage.js';
+import { SUSHI_ICON, SCROLL_ICON, COIN_ICON } from './sprites.js';
+import { drawHud, registerComboHit, tickCombos, getComboMultiplier } from './hud.js';
+import * as audio from './audio.js';
+import {
+  Scene, createSelectState, updateSelect, drawTitle, drawSelect, drawPauseOverlay,
+  drawStageClear, drawGameOver, drawVictory, CONTINUE_SECONDS, MAX_CONTINUES, STAGE_CLEAR_FRAMES,
+} from './scenes.js';
+import { topHighScore, recordHighScore } from './scores.js';
+
+// Browser autoplay policy: the AudioContext can only start after a user
+// gesture. Fires once, whichever comes first (§3 Commit 26).
+window.addEventListener('keydown', () => audio.init(), { once: true });
+window.addEventListener('pointerdown', () => audio.init(), { once: true });
 
 // Reach used to project an attacker's hitbox — Players keep it on
 // stats.reach, Enemies keep it directly on the instance.
 function getReach(entity) {
   return entity.reach ?? entity.stats?.reach ?? 16;
 }
-
-const camera = { x: 0 };
-const stage = buildStage1();
 
 const canvas = document.getElementById('game');
 canvas.width = SCREEN.W;
@@ -36,35 +47,54 @@ let fpsFrameCount = 0;
 let fpsLastSample = performance.now();
 let fpsDisplay = 0;
 
-const player1 = new Player('kage', 1, { x: 120, z: 24 });
-let player2 = null; // P2 may join mid-stage by pressing Start (§3 Commit 20)
-const dummy = new TrainingDummy({ x: 135, z: 24 });
-// Second dummy, further along x, so a throw has something to collide with
-// (Commit 12's "thrown enemies deal 10 dmg to any other enemy they collide
-// with").
-const dummy2 = new TrainingDummy({ x: 90, z: 24 });
-const entities = [player1, dummy, dummy2];
-
-// A few breakables scattered along stage 1, each with a guaranteed drop so
-// the mechanic is easy to find and verify (§3 Commit 23).
 const PICKUP_SPRITES = { sushi: SUSHI_ICON, scroll: SCROLL_ICON, coin: COIN_ICON };
-entities.push(
-  new Breakable({ x: 160, z: 16, dropType: 'sushi', sprite: CRATE, hp: PICKUP.BREAKABLE_HP }),
-  new Breakable({ x: 400, z: 32, dropType: 'scroll', sprite: BARREL, hp: PICKUP.BREAKABLE_HP }),
-  new Breakable({ x: 750, z: 20, dropType: 'coin', sprite: CRATE, hp: PICKUP.BREAKABLE_HP }),
-);
 
-// Enemies queued to spawn; the spawn manager below releases them as active
-// slots free up (never more than SPAWN.MAX_ACTIVE on screen at once, §1.3).
-// The wave director (below) fills this from stage.waves as the leading
-// player crosses each wave's trigger point.
-const spawnQueue = [];
+// Stages in play order — the last entry's boss defeat routes to Victory
+// rather than Stage Clear, and nothing else here needed to change to add
+// these three (§3 Commit 28). Their bosses (Twin Vipers, Naga Priestess,
+// General Ouroboros) arrive in Commit 29; reaching one before then isn't
+// reachable in this commit's own testing since it requires clearing the
+// stage before it first, same as Stage 1 shipped two commits ahead of Fang.
+const STAGES = [buildStage1, buildStage2, buildStage3, buildStage4];
+
+// --- Scene state --------------------------------------------------------------
+let scene = Scene.TITLE;
+let selectState = createSelectState();
+let titleBlinkTimer = 0;
+let stageClearTimer = 0;
+let gameOverTimer = 0;
+let continuesLeft = MAX_CONTINUES;
+let cachedHighScore = topHighScore(); // refreshed whenever a run ends (returnToTitle())
+
+// --- Gameplay world state (created/reset by loadStage(), §3 Commit 27) ------
+let camera = null;
+let stage = null;
+let player1 = null;
+let player2 = null;
+let entities = [];
+let spawnQueue = [];
+let stageIndex = 0;
+let waveIndex = 0;
+let lockedWaveEnemies = [];
+// Every currently-active boss entity for this stage's fight — length 1 for
+// every boss except Twin Vipers (§3 Commit 29), which is 2 linked entities
+// fought at once. Drives the boss HUD (§3 Commit 24) and the defeat check.
+let currentBossGroup = [];
+let bossTriggered = false;
+let spawnCounter = 0;
+let stageFrameTimer = 0; // frames since this stage loaded — drives the time bonus (§3 Commit 30)
 
 // Exposed for local debugging/inspection only; not used by game logic.
 window.__game = {
-  player1, get player2() { return player2; }, dummy, dummy2, entities, spawnQueue, camera, stage,
+  get scene() { return scene; },
+  get player1() { return player1; },
+  get player2() { return player2; },
+  get entities() { return entities; },
+  get spawnQueue() { return spawnQueue; },
+  get camera() { return camera; },
+  get stage() { return stage; },
   get waveIndex() { return waveIndex; },
-  get currentBoss() { return currentBoss; },
+  get currentBossGroup() { return currentBossGroup; },
 };
 
 let debugBoxes = false;
@@ -75,12 +105,83 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// P2 joins by pressing Start; spawns as Rikki next to Player 1 (§3 Commit 20).
-// Full character-select UI arrives with the title/menu flow in Commit 27.
+// (Re)builds the gameplay world for STAGES[idx] from scratch — fresh
+// entities/spawn queue/wave state every time, so stage transitions,
+// continues, and restarts from the title screen never carry over stale
+// state (§3 Commit 27's "no leaks" requirement).
+function loadStage(idx) {
+  stageIndex = idx;
+  stage = STAGES[idx]();
+  camera = { x: 0 };
+  waveIndex = 0;
+  lockedWaveEnemies = [];
+  currentBossGroup = [];
+  bossTriggered = false;
+  spawnQueue = [];
+  spawnCounter = 0;
+  stageFrameTimer = 0;
+
+  player1.x = 120; player1.z = 24; player1.facing = 1;
+  player1.tookDamageThisStage = false;
+  entities = [player1];
+  if (player2) {
+    player2.x = 100; player2.z = 24; player2.facing = 1;
+    player2.tookDamageThisStage = false;
+    entities.push(player2);
+  }
+  for (const b of stage.breakables) {
+    entities.push(new Breakable({ ...b, hp: PICKUP.BREAKABLE_HP }));
+  }
+  audio.playMusic(`stage${idx + 1}`);
+}
+
+function startNewGame(p1CharId, p2CharId) {
+  continuesLeft = MAX_CONTINUES;
+  player1 = new Player(p1CharId, 1, { x: 120, z: 24 });
+  player2 = p2CharId ? new Player(p2CharId, 2, { x: 100, z: 24 }) : null;
+  loadStage(0);
+  scene = Scene.GAMEPLAY;
+}
+
+// Consumes a continue: fully restores every player currently in the game and
+// restarts the stage they game-overed on (classic arcade behavior).
+function continueGame() {
+  continuesLeft--;
+  for (const p of [player1, player2]) {
+    if (!p) continue;
+    p.hp = p.maxHp;
+    p.alive = true;
+    p.lives = HUD.START_LIVES;
+    p.superMeter = 0;
+  }
+  loadStage(stageIndex);
+  scene = Scene.GAMEPLAY;
+}
+
+// The run is truly over here — either Victory or a final Game Over with no
+// continues left — so this is the one place to bank the score before the
+// players are dropped (§3 Commit 30).
+function returnToTitle() {
+  const finalScore = [player1, player2].filter(Boolean).reduce((sum, p) => sum + p.score, 0);
+  recordHighScore(finalScore);
+  cachedHighScore = topHighScore();
+  scene = Scene.TITLE;
+  player1 = null;
+  player2 = null;
+  entities = [];
+}
+
+// P2 joins by pressing Start; spawns as Rikki next to Player 1 if they
+// skipped the character-select screen (§3 Commit 20/27). Returns true the
+// frame a join actually happens, so the caller can tell a "join" Start press
+// apart from a "pause" one — keyboard binds Enter to both players' start
+// (§1.5), so a single keypress sets both justPressed(1,'start') and
+// justPressed(2,'start') at once.
 function tryJoinPlayer2() {
-  if (player2 || !justPressed(2, 'start')) return;
+  if (player2 || !justPressed(2, 'start')) return false;
   player2 = new Player('rikki', 2, { x: player1.x - 20, z: player1.z, facing: player1.facing });
   entities.push(player2);
+  return true;
 }
 
 function resolveCombat() {
@@ -94,9 +195,16 @@ function resolveCombat() {
       attacker.hitTargets.add(target);
       const damage = attacker.currentAttackDamage();
       applyHit(target, attacker, damage, { finisher: !!attacker.attackKnocksDown });
+      const killedEnemy = target instanceof Enemy && !target.alive;
+      if (killedEnemy) audio.sfxEnemyDeath();
       // Super meter fills 1% per point of damage dealt (§3 Commit 19).
       if (attacker instanceof Player) {
         attacker.superMeter = Math.min(SUPER.METER_MAX, attacker.superMeter + damage);
+        registerComboHit(attacker); // §2.9 combo counter, shown in the HUD
+        console.log('DEBUG player hit', { killedEnemy, targetAlive: target.alive, points: target.points, mult: getComboMultiplier(attacker), scoreBefore: attacker.score });
+        // Score for damage (§3 Commit 30): a kill awards the enemy's point
+        // value, scaled by whatever combo tier this hit just reached.
+        if (killedEnemy) attacker.score += target.points * getComboMultiplier(attacker);
       }
     }
   }
@@ -144,6 +252,7 @@ function resolvePickups() {
       if (pickup.kind === 'sushi') p.hp = Math.min(p.maxHp, p.hp + PICKUP.SUSHI_HEAL);
       else if (pickup.kind === 'scroll') p.superMeter = Math.min(SUPER.METER_MAX, p.superMeter + PICKUP.SCROLL_METER_PCT);
       else if (pickup.kind === 'coin') p.score += PICKUP.COIN_SCORE;
+      audio.sfxPickup();
       pickup.alive = false;
       break;
     }
@@ -167,7 +276,6 @@ function nextFreeOrbitSlot() {
 // more than SPAWN.MAX_ACTIVE on screen, and never two enemies sharing a slot.
 // Enemies enter just past the right edge of the camera and spread across
 // the floor's z band so they don't stack on arrival.
-let spawnCounter = 0;
 function updateSpawns() {
   while (spawnQueue.length > 0 && activeEnemyCount() < SPAWN.MAX_ACTIVE) {
     const typeId = spawnQueue.shift();
@@ -184,17 +292,37 @@ function updateSpawns() {
 // camera until every enemy it spawned is dead — since the arena is sealed
 // off anyway, its enemies spawn immediately rather than drip-feeding
 // through the MAX_ACTIVE spawn manager (which is for ambient encounters).
-let waveIndex = 0;
-let lockedWaveEnemies = [];
-let currentBoss = null; // set once Fang spawns; drives the boss HUD (§3 Commit 24)
-let bossTriggered = false;
+// No-damage and time bonuses (§3 Commit 30), awarded to every active player
+// the instant a stage's boss dies. Time bonus decays linearly from
+// TIME_BONUS_MAX at TIME_BONUS_PAR_FRAMES down to 0 at TIME_BONUS_ZERO_FRAMES.
+function awardStageClearBonus() {
+  const elapsed = stageFrameTimer;
+  const span = SCORE.TIME_BONUS_ZERO_FRAMES - SCORE.TIME_BONUS_PAR_FRAMES;
+  const overPar = Math.max(0, elapsed - SCORE.TIME_BONUS_PAR_FRAMES);
+  const timeBonus = Math.round(SCORE.TIME_BONUS_MAX * Math.max(0, 1 - overPar / span));
+
+  for (const p of [player1, player2]) {
+    if (!p) continue;
+    p.score += timeBonus;
+    if (!p.tookDamageThisStage) p.score += SCORE.NO_DAMAGE_BONUS;
+  }
+}
 
 function updateWaveDirector() {
   if (stage.arenaLocked) {
-    if (currentBoss) {
-      if (!currentBoss.alive) {
+    if (currentBossGroup.length > 0) {
+      if (currentBossGroup.every((b) => !b.alive)) {
         unlockCamera(stage);
-        currentBoss = null;
+        currentBossGroup = [];
+        awardStageClearBonus();
+        // Boss down: either the next stage's Stage Clear banner, or, if
+        // this was the last stage in STAGES, Victory (§3 Commit 27).
+        if (stageIndex + 1 >= STAGES.length) {
+          scene = Scene.VICTORY;
+        } else {
+          scene = Scene.STAGE_CLEAR;
+          stageClearTimer = STAGE_CLEAR_FRAMES;
+        }
       }
       return;
     }
@@ -214,13 +342,25 @@ function updateWaveDirector() {
     if (stage.boss && !bossTriggered && leadX >= stage.boss.at) {
       bossTriggered = true;
       lockCamera(stage, camera);
-      currentBoss = createEnemy(stage.boss.typeId, {
-        x: camera.x + SCREEN.W - 40,
-        z: 24,
-        facing: -1,
-        orbitSlot: nextFreeOrbitSlot(),
-      });
-      entities.push(currentBoss);
+      if (stage.boss.typeId === 'twinVipers') {
+        // Two linked entities fought at once (§3 Commit 29) rather than one.
+        const a = createEnemy('twinVipers', { x: camera.x + SCREEN.W - 60, z: 16, facing: -1, orbitSlot: nextFreeOrbitSlot() });
+        const b = createEnemy('twinVipers', { x: camera.x + SCREEN.W - 30, z: 32, facing: -1, orbitSlot: nextFreeOrbitSlot() });
+        a.partner = b;
+        b.partner = a;
+        currentBossGroup = [a, b];
+        entities.push(a, b);
+      } else {
+        const boss = createEnemy(stage.boss.typeId, {
+          x: camera.x + SCREEN.W - 40,
+          z: 24,
+          facing: -1,
+          orbitSlot: nextFreeOrbitSlot(),
+        });
+        currentBossGroup = [boss];
+        entities.push(boss);
+      }
+      audio.sfxBossRoar();
     }
     return;
   }
@@ -364,12 +504,25 @@ function nearestAlivePlayer(x) {
   return alivePlayers.reduce((a, b) => (Math.abs(a.x - x) <= Math.abs(b.x - x) ? a : b));
 }
 
-function update(dt) {
-  tryJoinPlayer2();
+// True once every player still in the game is both dead and out of lives
+// (§3 Commit 27) — the cue for Game Over.
+function allPlayersOut() {
+  const active = [player1, player2].filter(Boolean);
+  return active.length > 0 && active.every((p) => !p.alive && p.lives <= 0);
+}
 
-  // tickInput() ages the buffer and clears justPressed()'s one-frame flag;
-  // it must run after entities have had a chance to read this frame's
-  // input, not before, or justPressed() would always read false.
+function updateGameplayScene(dt) {
+  const didJoin = tryJoinPlayer2();
+
+  // The same keypress that just brought P2 in shouldn't also pause the game
+  // (see tryJoinPlayer2()'s note on the shared Enter key) — skip the pause
+  // check entirely for that one frame.
+  if (!didJoin && (justPressed(1, 'start') || justPressed(2, 'start'))) {
+    scene = Scene.PAUSED;
+    return;
+  }
+
+  stageFrameTimer++;
   const grabCandidates = entities.filter((e) => !(e instanceof Player)); // friendly fire off: never grab a teammate
   for (const e of entities) {
     if (e instanceof Player) e.setGrabCandidates(grabCandidates);
@@ -391,6 +544,67 @@ function update(dt) {
   updateCamera(camera, stage, [player1, player2], SCREEN.W);
   tickShake();
   tickFlash();
+  tickCombos([player1, player2]);
+
+  if (scene === Scene.GAMEPLAY && allPlayersOut()) {
+    scene = Scene.GAME_OVER;
+    gameOverTimer = CONTINUE_SECONDS * 60;
+  }
+}
+
+function updateTitleScene() {
+  audio.playMusic('title');
+  titleBlinkTimer = (titleBlinkTimer + 1) % 60;
+  if (justPressed(1, 'start') || justPressed(2, 'start')) {
+    selectState = createSelectState();
+    scene = Scene.SELECT;
+  }
+}
+
+function updateSelectScene() {
+  const ready = updateSelect(selectState);
+  if (ready) startNewGame(selectState.p1Char, selectState.p2Joined ? selectState.p2Char : null);
+}
+
+function updatePausedScene() {
+  if (justPressed(1, 'start') || (player2 && justPressed(2, 'start'))) scene = Scene.GAMEPLAY;
+}
+
+function updateStageClearScene() {
+  stageClearTimer--;
+  if (stageClearTimer <= 0) {
+    loadStage(stageIndex + 1);
+    scene = Scene.GAMEPLAY;
+  }
+}
+
+function updateGameOverScene() {
+  gameOverTimer--;
+  if ((justPressed(1, 'start') || (player2 && justPressed(2, 'start'))) && continuesLeft > 0) {
+    continueGame();
+    return;
+  }
+  if (gameOverTimer <= 0) returnToTitle();
+}
+
+function updateVictoryScene() {
+  audio.playMusic('title');
+  if (justPressed(1, 'start') || (player2 && justPressed(2, 'start'))) returnToTitle();
+}
+
+function update(dt) {
+  audio.tickMusic();
+  switch (scene) {
+    case Scene.TITLE: updateTitleScene(); break;
+    case Scene.SELECT: updateSelectScene(); break;
+    case Scene.GAMEPLAY: updateGameplayScene(dt); break;
+    case Scene.PAUSED: updatePausedScene(); break;
+    case Scene.STAGE_CLEAR: updateStageClearScene(); break;
+    case Scene.GAME_OVER: updateGameOverScene(); break;
+    case Scene.VICTORY: updateVictoryScene(); break;
+  }
+  // Must run last: ages the buffer and clears justPressed()'s one-frame
+  // flag after every scene has had a chance to read this frame's input.
   tickInput();
 }
 
@@ -408,27 +622,32 @@ function renderInputDebug() {
 
 // Boss health bar + name plate at the top of the screen, with an entrance
 // pause while the boss is still in its 'entrance' state (§3 Commit 24).
-function drawBossHealthBar(boss) {
+// Takes the whole boss group so Twin Vipers (§3 Commit 29, two entities)
+// shows one combined bar rather than only tracking one of the pair.
+function drawBossHealthBar(bossGroup) {
   const barX = 40;
   const barY = 2;
   const barW = SCREEN.W - 80;
   const barH = 8;
 
+  const hp = bossGroup.reduce((sum, b) => sum + Math.max(0, b.hp), 0);
+  const maxHp = bossGroup.reduce((sum, b) => sum + b.maxHp, 0);
+
   ctx.fillStyle = '#000000';
   ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
   ctx.fillStyle = '#3a0a0a';
   ctx.fillRect(barX, barY, barW, barH);
-  const pct = Math.max(0, boss.hp / boss.maxHp);
+  const pct = maxHp > 0 ? Math.max(0, hp / maxHp) : 0;
   ctx.fillStyle = '#d03030';
   ctx.fillRect(barX, barY, barW * pct, barH);
 
   ctx.font = '8px monospace';
   ctx.fillStyle = '#f4f4f4';
   ctx.textAlign = 'center';
-  ctx.fillText(boss.name.toUpperCase(), SCREEN.W / 2, barY + barH + 9);
+  ctx.fillText(bossGroup[0].name.toUpperCase(), SCREEN.W / 2, barY + barH + 9);
   ctx.textAlign = 'left';
 
-  if (boss.aiState === 'entrance') {
+  if (bossGroup.some((b) => b.aiState === 'entrance')) {
     ctx.fillStyle = '#f8d848';
     ctx.textAlign = 'center';
     ctx.fillText('WARNING', SCREEN.W / 2, FLOOR.TOP / 2);
@@ -436,14 +655,9 @@ function drawBossHealthBar(boss) {
   }
 }
 
-function render() {
-  const shake = getShakeOffset();
-  ctx.save();
-  ctx.translate(shake.x, shake.y);
-
-  ctx.fillStyle = '#10102a';
-  ctx.fillRect(-4, -4, SCREEN.W + 8, SCREEN.H + 8);
-
+// The gameplay world itself — rendered for GAMEPLAY and every scene layered
+// on top of a frozen fight (Paused/Stage Clear/Game Over/Victory).
+function renderGameplayWorld() {
   drawStage(ctx, stage, camera.x, SCREEN.W, SCREEN.H);
 
   // Floor band guide.
@@ -453,17 +667,11 @@ function render() {
   for (const e of depthSort(entities)) {
     const pos = e.screenPos(camera, FLOOR.TOP);
     const flashing = e.hitFlashTimer > 0;
-    if (typeof e.getSprite === 'function') {
-      const flip = e.facing < 0;
-      if (flashing) {
-        drawSpriteSilhouette(ctx, e.getSprite(), pos.x - e.w / 2, pos.y - e.h, flip, '#ffffff');
-      } else {
-        drawSprite(ctx, e.getSprite(), pos.x - e.w / 2, pos.y - e.h, flip);
-      }
+    const flip = e.facing < 0;
+    if (flashing) {
+      drawSpriteSilhouette(ctx, e.getSprite(), pos.x - e.w / 2, pos.y - e.h, flip, '#ffffff');
     } else {
-      // TrainingDummy: simple placeholder box (no sprite of its own).
-      ctx.fillStyle = flashing ? '#ffffff' : '#9040a8';
-      ctx.fillRect(pos.x - e.w / 2, pos.y - e.h, e.w, e.h);
+      drawSprite(ctx, e.getSprite(), pos.x - e.w / 2, pos.y - e.h, flip);
     }
   }
 
@@ -476,23 +684,45 @@ function render() {
     }
   }
 
-  if (currentBoss) drawBossHealthBar(currentBoss);
+  if (currentBossGroup.length > 0) drawBossHealthBar(currentBossGroup);
+  drawHud(ctx, player1, player2);
 
-  ctx.font = '8px monospace';
-  ctx.fillStyle = '#00ff00';
-  ctx.fillText(`FPS: ${fpsDisplay}`, 4, currentBoss ? 24 : 10);
-  ctx.fillStyle = '#f0c090';
-  ctx.fillText(`Dummy1 HP: ${dummy.hp} (hits: ${dummy.hitCount})`, 4, 40);
-  ctx.fillText(`Dummy2 HP: ${dummy2.hp} (hits: ${dummy2.hitCount})`, 4, 50);
-  const enemies = entities.filter((e) => e instanceof Enemy);
-  const attacking = enemies.filter((e) => e.aiState === 'windup' || e.aiState === 'attack').length;
-  ctx.fillText(`Enemies active: ${enemies.length} attacking: ${attacking} queued: ${spawnQueue.length}`, 4, 60);
-  ctx.fillStyle = '#f8d848';
-  ctx.fillText(`Super: ${Math.round(player1.superMeter)}%`, 4, 70);
-  ctx.fillStyle = stage.arenaLocked ? '#d03030' : '#4ca832';
-  ctx.fillText(`Wave ${waveIndex}/${stage.waves.length} locked:${stage.arenaLocked}`, 4, 80);
+  // Internal diagnostics (FPS, spawn/wave state, raw input state) stay
+  // behind the F1 debug toggle — the real HUD (§3 Commit 25) covers what a
+  // player actually needs to see.
+  if (debugBoxes) {
+    ctx.font = '8px monospace';
+    ctx.fillStyle = '#00ff00';
+    ctx.fillText(`FPS: ${fpsDisplay}`, 4, 70);
+    const enemies = entities.filter((e) => e instanceof Enemy);
+    const attacking = enemies.filter((e) => e.aiState === 'windup' || e.aiState === 'attack').length;
+    ctx.fillStyle = '#f0c090';
+    ctx.fillText(`Enemies active: ${enemies.length} attacking: ${attacking} queued: ${spawnQueue.length}`, 4, 80);
+    ctx.fillStyle = stage.arenaLocked ? '#d03030' : '#4ca832';
+    ctx.fillText(`Wave ${waveIndex}/${stage.waves.length} locked:${stage.arenaLocked}`, 4, 90);
+    renderInputDebug();
+  }
+}
 
-  renderInputDebug();
+function render() {
+  const shake = getShakeOffset();
+  ctx.save();
+  ctx.translate(shake.x, shake.y);
+
+  ctx.fillStyle = '#10102a';
+  ctx.fillRect(-4, -4, SCREEN.W + 8, SCREEN.H + 8);
+
+  if (scene === Scene.TITLE) {
+    drawTitle(ctx, SCREEN.W, SCREEN.H, titleBlinkTimer, cachedHighScore);
+  } else if (scene === Scene.SELECT) {
+    drawSelect(ctx, SCREEN.W, SCREEN.H, selectState);
+  } else {
+    renderGameplayWorld();
+    if (scene === Scene.PAUSED) drawPauseOverlay(ctx, SCREEN.W, SCREEN.H);
+    else if (scene === Scene.STAGE_CLEAR) drawStageClear(ctx, SCREEN.W, SCREEN.H, stage.name);
+    else if (scene === Scene.GAME_OVER) drawGameOver(ctx, SCREEN.W, SCREEN.H, continuesLeft, Math.max(0, Math.ceil(gameOverTimer / 60)));
+    else if (scene === Scene.VICTORY) drawVictory(ctx, SCREEN.W, SCREEN.H);
+  }
 
   const flashAlpha = getFlashAlpha();
   if (flashAlpha > 0) {
@@ -505,6 +735,7 @@ function render() {
 
 function frame(now) {
   requestAnimationFrame(frame);
+  pollGamepads();
 
   let frameTime = (now - lastTime) / 1000;
   lastTime = now;
