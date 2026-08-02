@@ -2,6 +2,7 @@
 
 import { drawSprite } from './gfx.js';
 import { SHURIKEN_TEST } from './sprites.js';
+import { tickInput, isDown, getActionState } from './input.js';
 
 const SCREEN_W = 256;
 const SCREEN_H = 224;
@@ -24,7 +25,19 @@ let fpsLastSample = performance.now();
 let fpsDisplay = 0;
 
 function update(dt) {
-  // Placeholder for game logic; populated in later commits.
+  tickInput();
+}
+
+const ACTIONS_ORDER = ['left', 'right', 'up', 'down', 'attack', 'jump', 'special', 'super', 'start'];
+
+function renderInputDebug() {
+  ctx.font = '8px monospace';
+  for (const player of [1, 2]) {
+    const state = getActionState(player);
+    const active = ACTIONS_ORDER.filter((a) => state[a]);
+    ctx.fillStyle = player === 1 ? '#68c8f0' : '#f08030';
+    ctx.fillText(`P${player}: ${active.join(',')}`, 4, 20 + player * 10);
+  }
 }
 
 // Stress test: redraw the cached shuriken sprite many times per frame to
@@ -44,6 +57,8 @@ function render() {
   ctx.font = '8px monospace';
   ctx.fillStyle = '#00ff00';
   ctx.fillText(`FPS: ${fpsDisplay}`, 4, 10);
+
+  renderInputDebug();
 }
 
 function frame(now) {
