@@ -24,6 +24,11 @@ export const INPUT = {
   BUFFER_FRAMES: 8,
 };
 
+export const PLAYER_MOVEMENT = {
+  AIRBORNE_MOVE_FACTOR: 0.8, // horizontal/depth speed multiplier while jumping
+  LAND_RECOVERY_FRAMES: 4,
+};
+
 // --- Playable characters (§1.2) -------------------------------------------
 
 export const CHARACTERS = {

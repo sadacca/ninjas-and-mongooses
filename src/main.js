@@ -25,9 +25,15 @@ let fpsDisplay = 0;
 const player1 = new Player('kage', 1, { x: 120, z: 24 });
 const entities = [player1];
 
+// Exposed for local debugging/inspection only; not used by game logic.
+window.__game = { player1, entities };
+
 function update(dt) {
-  tickInput();
+  // tickInput() ages the buffer and clears justPressed()'s one-frame flag;
+  // it must run after entities have had a chance to read this frame's
+  // input, not before, or justPressed() would always read false.
   for (const e of entities) e.update(dt);
+  tickInput();
 }
 
 const ACTIONS_ORDER = ['left', 'right', 'up', 'down', 'attack', 'jump', 'special', 'super', 'start'];
