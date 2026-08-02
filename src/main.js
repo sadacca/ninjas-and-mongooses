@@ -11,6 +11,7 @@ import {
   tickShake, getShakeOffset, tickFlash, getFlashAlpha,
 } from './combat.js';
 import { SUPER } from './data.js';
+import { buildPlaceholderStage, updateCamera, drawStage } from './stage.js';
 
 // Reach used to project an attacker's hitbox — Players keep it on
 // stats.reach, Enemies keep it directly on the instance.
@@ -19,6 +20,7 @@ function getReach(entity) {
 }
 
 const camera = { x: 0 };
+const stage = buildPlaceholderStage(800);
 
 const canvas = document.getElementById('game');
 canvas.width = SCREEN.W;
@@ -57,7 +59,7 @@ spawnQueue.push({ typeId: 'spittingCobra', x: 300, z: 24 });
 spawnQueue.push({ typeId: 'mambaNinja', x: 320, z: 24 });
 
 // Exposed for local debugging/inspection only; not used by game logic.
-window.__game = { player1, get player2() { return player2; }, dummy, dummy2, entities, spawnQueue };
+window.__game = { player1, get player2() { return player2; }, dummy, dummy2, entities, spawnQueue, camera, stage };
 
 let debugBoxes = false;
 window.addEventListener('keydown', (e) => {
@@ -246,6 +248,7 @@ function update(dt) {
   resolveSuperEffects();
   updateSpawns();
   cleanupDead();
+  updateCamera(camera, stage, [player1, player2], SCREEN.W);
   tickShake();
   tickFlash();
   tickInput();
@@ -270,6 +273,8 @@ function render() {
 
   ctx.fillStyle = '#10102a';
   ctx.fillRect(-4, -4, SCREEN.W + 8, SCREEN.H + 8);
+
+  drawStage(ctx, stage, camera.x, SCREEN.W, SCREEN.H);
 
   // Floor band guide.
   ctx.strokeStyle = '#404058';

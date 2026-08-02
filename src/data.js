@@ -16,6 +16,14 @@ export const FLOOR = {
   Z_MAX: 48,  // back of floor
 };
 
+// Camera and parallax (§3 Commit 21).
+export const CAMERA = {
+  LERP: 0.12,                 // how quickly the camera eases toward its target each frame
+  FAR_LAYER_SPEED: 0.25,
+  MID_LAYER_SPEED: 0.5,
+  FLOOR_LAYER_SPEED: 1,
+};
+
 export const PHYSICS = {
   GRAVITY: 0.25, // px/frame^2, applied to vy while airborne
 };
