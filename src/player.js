@@ -6,6 +6,7 @@ import { Entity } from './entity.js';
 import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES, GRAB, CONSTRICTOR_AI, SPECIAL, SUPER, HUD } from './data.js';
 import { isDown, justPressed, isBuffered, consumeBuffered } from './input.js';
 import { getAttackHitbox, getHurtbox, boxesOverlap, requestShake, requestFlash } from './combat.js';
+import * as audio from './audio.js';
 import {
   KAGE_IDLE, KAGE_WALK, KAGE_JUMP_RISE, KAGE_JUMP_FALL, KAGE_LAND,
   KAGE_ATTACK1, KAGE_ATTACK2, KAGE_ATTACK3, KAGE_JUMP_ATTACK,
@@ -163,6 +164,7 @@ export class Player extends Entity {
   }
 
   startSuper() {
+    audio.sfxSuper();
     this.superMeter = 0; // empties the instant it's spent
     this.superActive = true;
     this.superTimer = 0;
@@ -210,6 +212,7 @@ export class Player extends Entity {
   }
 
   startSpecial() {
+    audio.sfxSpecial();
     const cost = this.stats.special.hpCost;
     this.hp = Math.max(0, this.hp - cost);
     if (this.hp <= 0) this.alive = false;
@@ -435,6 +438,7 @@ export class Player extends Entity {
   }
 
   startAttack(step) {
+    audio.sfxPunch();
     this.comboStep = step;
     this.attacking = true;
     this.attackTimer = 0;
@@ -449,6 +453,7 @@ export class Player extends Entity {
   }
 
   startJumpAttack() {
+    audio.sfxPunch();
     this.attacking = true;
     this.isJumpAttacking = true;
     this.comboStep = 0;
@@ -462,6 +467,7 @@ export class Player extends Entity {
   }
 
   startDashAttack() {
+    audio.sfxPunch();
     this.dashing = false;
     this.attacking = true;
     this.comboStep = 0;
@@ -493,6 +499,7 @@ export class Player extends Entity {
         const stillAirborne = this.y > 0 || this.vy > 0;
         this.hitboxActive = this.attackTimer >= SPECIAL_MOVES.JUMP_ATTACK_ACTIVE_START_FRAME && stillAirborne;
         if (!stillAirborne) {
+          if (this.hitTargets.size === 0) audio.sfxWhiff();
           this.attacking = false;
           this.isJumpAttacking = false;
           this.hitboxActive = false;
@@ -510,6 +517,7 @@ export class Player extends Entity {
       }
 
       if (this.attackTimer >= this.attackDuration) {
+        if (this.hitTargets.size === 0) audio.sfxWhiff();
         this.attacking = false;
         this.hitboxActive = false;
         this.comboCooldownTimer = 0;
@@ -627,6 +635,7 @@ export class Player extends Entity {
     else if (ix < 0) this.facing = -1;
 
     if (!this.airborne && justPressed(p, 'jump')) {
+      audio.sfxJump();
       this.vy = this.jumpVelocity;
       this.airborne = true;
     }
@@ -649,6 +658,7 @@ export class Player extends Entity {
       return;
     }
     if (this.airborne && this.y <= 0) {
+      audio.sfxLand();
       this.airborne = false;
       this.landRecoveryTimer = PLAYER_MOVEMENT.LAND_RECOVERY_FRAMES;
       this.state = 'land';

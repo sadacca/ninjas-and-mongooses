@@ -6,6 +6,7 @@
 // (front/back on the floor) matter as much as x-positioning.
 
 import { FEEL, KNOCKBACK, PHYSICS } from './data.js';
+import * as audio from './audio.js';
 
 function rangesOverlap(aMin, aMax, bMin, bMax) {
   return aMin < bMax && bMin < aMax;
@@ -81,6 +82,7 @@ export function applyHit(target, attacker, damage, { finisher = false } = {}) {
   }
 
   target.takeDamage(damage);
+  audio.sfxHitConnect();
 
   const hitstop = finisher ? FEEL.HITSTOP_FINISHER_FRAMES : FEEL.HITSTOP_NORMAL_FRAMES;
   target.hitstopTimer = hitstop;
@@ -95,6 +97,7 @@ export function applyHit(target, attacker, damage, { finisher = false } = {}) {
   const dir = attacker.facing >= 0 ? 1 : -1;
 
   if (finisher) {
+    audio.sfxKnockdown();
     target.knockedDown = true;
     target.landed = false;
     target.vy = Math.sqrt(2 * PHYSICS.GRAVITY * KNOCKBACK.FINISHER_KNOCKUP_HEIGHT);

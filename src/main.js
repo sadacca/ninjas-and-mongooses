@@ -13,6 +13,13 @@ import {
 import { buildStage1, updateCamera, drawStage, lockCamera, unlockCamera } from './stage.js';
 import { CRATE, BARREL, SUSHI_ICON, SCROLL_ICON, COIN_ICON } from './sprites.js';
 import { drawHud, registerComboHit, tickCombos } from './hud.js';
+import * as audio from './audio.js';
+
+// Browser autoplay policy: the AudioContext can only start after a user
+// gesture. Fires once, whichever comes first (§3 Commit 26).
+window.addEventListener('keydown', () => audio.init(), { once: true });
+window.addEventListener('pointerdown', () => audio.init(), { once: true });
+audio.playMusic('stage1'); // no title scene yet (Commit 27 adds one)
 
 // Reach used to project an attacker's hitbox — Players keep it on
 // stats.reach, Enemies keep it directly on the instance.
@@ -95,6 +102,7 @@ function resolveCombat() {
       attacker.hitTargets.add(target);
       const damage = attacker.currentAttackDamage();
       applyHit(target, attacker, damage, { finisher: !!attacker.attackKnocksDown });
+      if (target instanceof Enemy && !target.alive) audio.sfxEnemyDeath();
       // Super meter fills 1% per point of damage dealt (§3 Commit 19).
       if (attacker instanceof Player) {
         attacker.superMeter = Math.min(SUPER.METER_MAX, attacker.superMeter + damage);
@@ -146,6 +154,7 @@ function resolvePickups() {
       if (pickup.kind === 'sushi') p.hp = Math.min(p.maxHp, p.hp + PICKUP.SUSHI_HEAL);
       else if (pickup.kind === 'scroll') p.superMeter = Math.min(SUPER.METER_MAX, p.superMeter + PICKUP.SCROLL_METER_PCT);
       else if (pickup.kind === 'coin') p.score += PICKUP.COIN_SCORE;
+      audio.sfxPickup();
       pickup.alive = false;
       break;
     }
@@ -223,6 +232,7 @@ function updateWaveDirector() {
         orbitSlot: nextFreeOrbitSlot(),
       });
       entities.push(currentBoss);
+      audio.sfxBossRoar();
     }
     return;
   }
@@ -394,6 +404,7 @@ function update(dt) {
   tickShake();
   tickFlash();
   tickCombos([player1, player2]);
+  audio.tickMusic();
   tickInput();
 }
 

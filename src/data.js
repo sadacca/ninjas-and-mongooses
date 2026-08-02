@@ -335,3 +335,28 @@ export const HUD = {
   START_LIVES: 3,
   GHOST_DRAIN_PER_FRAME: 0.5, // hp/frame the "damage taken" ghost bar lags by
 };
+
+// --- Audio (§3 Commit 26) ----------------------------------------------------
+// Chiptune sequencer data: fixed-length step arrays looped at
+// FRAMES_PER_STEP logic frames per step. A step is a note-name string
+// ('C4'), or null for a rest; drum steps are 'kick' | 'snare' | 'hihat' |
+// null. melody/bass/drums must all be the same length per track.
+// Stage themes for stages 2-4 are added alongside those stages in Commit 28.
+export const MUSIC = {
+  FRAMES_PER_STEP: 8, // 7.5 steps/sec at 60 logic fps
+  SFX_VOLUME: 0.35,
+  MUSIC_VOLUME: 0.22,
+
+  TRACKS: {
+    title: {
+      melody: ['E5', null, 'G5', null, 'B5', null, 'E6', null, 'B5', null, 'G5', null, 'E5', null, null, null],
+      bass: ['E3', null, null, null, 'B3', null, null, null, 'C4', null, null, null, 'G3', null, null, null],
+      drums: ['kick', null, 'hihat', null, 'snare', null, 'hihat', null, 'kick', null, 'hihat', null, 'snare', null, 'hihat', null],
+    },
+    stage1: {
+      melody: ['C5', null, 'D5', null, 'Ds5', null, 'D5', null, 'C5', null, null, null, 'Gs4', null, null, null],
+      bass: ['C3', null, null, null, 'Gs2', null, null, null, 'As2', null, null, null, 'F2', null, null, null],
+      drums: ['kick', null, null, 'hihat', 'snare', null, 'hihat', null, 'kick', null, null, 'hihat', 'snare', null, 'hihat', null],
+    },
+  },
+};
