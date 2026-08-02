@@ -1,0 +1,330 @@
+// Every tunable number in the game lives here. No magic numbers elsewhere.
+
+export const SCREEN = {
+  W: 256,
+  H: 224,
+  SCALE: 3,
+};
+
+export const LOGIC_HZ = 60;
+export const LOGIC_STEP = 1 / LOGIC_HZ;
+export const MAX_FRAME_TIME = 0.25; // clamp huge pauses (tab switch, debugger)
+
+export const FLOOR = {
+  TOP: 120,   // screen Y of the front edge of the walkable floor
+  Z_MIN: 0,   // front of floor
+  Z_MAX: 48,  // back of floor
+};
+
+// Camera and parallax (§3 Commit 21).
+export const CAMERA = {
+  LERP: 0.12,                 // how quickly the camera eases toward its target each frame
+  FAR_LAYER_SPEED: 0.25,
+  MID_LAYER_SPEED: 0.5,
+  FLOOR_LAYER_SPEED: 1,
+};
+
+export const PHYSICS = {
+  GRAVITY: 0.25, // px/frame^2, applied to vy while airborne
+};
+
+export const INPUT = {
+  BUFFER_FRAMES: 8,
+};
+
+export const PLAYER_MOVEMENT = {
+  AIRBORNE_MOVE_FACTOR: 0.8, // horizontal/depth speed multiplier while jumping
+  LAND_RECOVERY_FRAMES: 4,
+};
+
+// Basic 3-hit ground combo (§3 Commit 8). Damage values themselves live on
+// CHARACTERS[id].comboDamage; this table is timing only.
+export const ATTACK = {
+  HIT1_FRAMES: 10,
+  HIT2_FRAMES: 10,
+  FINISHER_FRAMES: 16,
+  ACTIVE_START_FRAME: 4, // hitbox is live from frame 4..7 (inclusive) of each attack
+  ACTIVE_END_FRAME: 7,
+};
+
+// Jump attack, dash, and dash attack (§3 Commit 11).
+export const SPECIAL_MOVES = {
+  JUMP_ATTACK_DAMAGE: 14,
+  JUMP_ATTACK_ACTIVE_START_FRAME: 3, // active from this frame until landing
+
+  DASH_TRIGGER_WINDOW_FRAMES: 15, // max gap between taps to count as a double-tap
+  DASH_DURATION_FRAMES: 20,
+  DASH_SPEED_MULT: 2.5,
+
+  DASH_ATTACK_DAMAGE: 15,
+  DASH_ATTACK_DURATION_FRAMES: 14,
+};
+
+// Specials (§3 Commit 18). HP cost is refunded if the special connects with
+// at least one target (classic SoR rule — rewards good usage, punishes
+// panic-spam). Per-character damage/travel numbers live on CHARACTERS.
+export const SPECIAL = {
+  DURATION_FRAMES: 24,
+  INVINCIBLE_FRAMES: 8, // frames 1-8 are invincible
+  PROJECTILE_SPEED: 4,
+  PROJECTILE_SPREAD_Z: 8, // px between each of the 3 shuriken
+  PROJECTILE_LIFE_FRAMES: 90,
+};
+
+// Super meter and supers (§3 Commit 19). Meter fills 1 point per point of
+// damage dealt, empties the instant it's spent, and resets on death
+// (handled where death is detected). Per-character damage/targeting lives
+// on CHARACTERS[id].super.
+export const SUPER = {
+  METER_MAX: 100,
+  DURATION_FRAMES: 30,
+  IMPACT_FRAME: 10, // frame within the animation the damage actually lands
+  FLASH_FRAMES: 12,
+};
+
+// Grab and throw (§3 Commit 12).
+export const GRAB = {
+  RANGE: 18,               // px, how close a walking player must be to grab
+  HOLD_DISTANCE: 12,       // px in front of the grabber the target is held
+  KNEE_DAMAGE: 5,
+  KNEE_MAX_HITS: 3,
+  KNEE_COOLDOWN_FRAMES: 15,
+  THROW_FRAMES: 16,        // frames the throw travel takes to cover grabThrow.distance
+  THROWN_COLLISION_DAMAGE: 10,
+  GRAB_WALK_SPEED_MULT: 0.6, // slower than normal walk while dragging a target
+};
+
+// Hit reactions (§2 Commit 10): knockback impulses and hitstun timing.
+export const KNOCKBACK = {
+  NORMAL_SPEED: 3,          // px/frame, initial push on a non-finisher hit
+  NORMAL_FRICTION: 0.8,     // knockback vx/vz multiplied by this each frame
+  HURT_FRAMES: 12,          // light hitstun duration on a non-finisher hit
+  FINISHER_PUSH_SPEED: 3.5, // px/frame, horizontal push on a finisher knockdown
+  FINISHER_KNOCKUP_HEIGHT: 22, // px, arc peak height on a finisher knockdown
+};
+
+// --- Playable characters (§1.2) -------------------------------------------
+
+export const CHARACTERS = {
+  kage: {
+    id: 'kage',
+    name: 'Kage',
+    subtitle: 'Ninja',
+    health: 100,
+    walkSpeed: 1.4,       // px/frame
+    comboDamage: [6, 6, 12],
+    comboSpeed: 'medium',
+    reach: 22,             // px
+    jumpHeight: 34,        // px
+    grabThrow: { dir: 'backward', distance: 40 },
+    special: {
+      name: 'Shuriken Spread',
+      hpCost: 10,
+      projectileCount: 3,
+      damage: 12,
+    },
+    super: {
+      name: 'Shadow Storm',
+      damage: 40,
+      hitsAllOnScreen: true,
+    },
+  },
+  rikki: {
+    id: 'rikki',
+    name: 'Rikki',
+    subtitle: 'Mongoose',
+    health: 85,
+    walkSpeed: 2.1,
+    comboDamage: [5, 5, 16],
+    comboSpeed: 'fast',
+    reach: 14,
+    jumpHeight: 42,
+    grabThrow: { dir: 'forward', distance: 55 },
+    special: {
+      name: 'Spin-Dash',
+      hpCost: 10,
+      travelDistance: 60,
+      damage: 20,
+      hitsAllInPath: true,
+    },
+    super: {
+      name: 'Frenzy Bite',
+      damage: 55,
+      hitsNearestCount: 3,
+    },
+  },
+};
+
+// --- The Snake Army (§1.3) -------------------------------------------------
+
+export const ENEMIES = {
+  viperGrunt: {
+    id: 'viperGrunt',
+    name: 'Viper Grunt',
+    hp: 20,
+    speed: 1.0,
+    comboHits: 2,
+    damagePerHit: 4,
+    points: 100,
+  },
+  sidewinder: {
+    id: 'sidewinder',
+    name: 'Sidewinder',
+    hp: 14,
+    speed: 2.4,
+    damagePerHit: 6,
+    retreatDistance: 40, // px, after landing a hit
+    points: 150,
+  },
+  constrictor: {
+    id: 'constrictor',
+    name: 'Constrictor',
+    hp: 55,
+    speed: 0.7,
+    armorThreshold: 12, // ignores flinch below this damage
+    squeezeDamagePerSec: 3,
+    points: 300,
+  },
+  spittingCobra: {
+    id: 'spittingCobra',
+    name: 'Spitting Cobra',
+    hp: 18,
+    speed: 1.2,
+    spitDamage: 6,
+    minDistance: 60,
+    maxDistance: 90,
+    spitIntervalFrames: 90,
+    points: 250,
+  },
+  mambaNinja: {
+    id: 'mambaNinja',
+    name: 'Mamba Ninja',
+    hp: 35,
+    speed: 1.9,
+    blockChance: 0.33,
+    teleportAfterHits: 3,
+    comboHits: 2,
+    points: 400,
+  },
+};
+
+// --- Bosses (§1.6, §3 Commit 24) --------------------------------------------
+
+export const BOSSES = {
+  fang: {
+    id: 'fang',
+    name: 'Fang',
+    hp: 180,
+    speed: 0.9,
+    damagePerHit: 8, // fallback contact damage; charge/pound have their own below
+    points: 2000,
+    chargeDamage: 18,
+    chargeSpeedMult: 5,
+    chargeTelegraphFrames: 16,
+    groundPoundDamage: 25,
+    groundPoundTelegraphFrames: 20, // unblockable, always telegraphed (§2.8)
+    summonHpFraction: 0.5,          // summons at 50% HP, once
+    summonCount: 2,
+    summonType: 'viperGrunt',
+    summonHpFraction2: 0.5,         // summoned grunts spawn at 50% HP
+  },
+};
+
+export const BOSS_ENTRANCE_FRAMES = 90; // camera-locked pause before the fight starts
+
+// --- Spawn / aggression governor (§1.3) ------------------------------------
+
+export const SPAWN = {
+  MAX_ACTIVE: 4,
+  MAX_ATTACKING: 2,
+};
+
+// --- Feel requirements (§2) -------------------------------------------------
+
+export const FEEL = {
+  HITSTOP_NORMAL_FRAMES: 4,
+  HITSTOP_FINISHER_FRAMES: 8,
+  HITSTOP_SUPER_FRAMES: 12,
+
+  SHAKE_FINISHER: { px: 3, frames: 5 },
+  SHAKE_SUPER: { px: 6, frames: 10 },
+
+  HIT_FLASH_FRAMES: 2,
+
+  KNOCKDOWN_GETUP_FRAMES: 40,
+  KNOCKDOWN_INVINCIBLE_FRAMES: 15, // last N frames of getup
+
+  COMBO_CHAIN_WINDOW_FRAMES: 90,
+  COMBO_MULTIPLIER_THRESHOLD: 5,
+
+  ATTACK_CANCEL_WINDOW_PCT: 0.4, // last 40% of attack anim can cancel to next hit
+  COMBO_RESET_FRAMES: 30,        // no input for this long resets the combo
+
+  COYOTE_GRACE_FRAMES: 3,
+
+  ENEMY_TELEGRAPH_MIN_FRAMES: 12,
+};
+
+// Generic enemy AI timing (§3 Commit 13): idle -> approach -> windup ->
+// attack -> recover, shared by every enemy type. Per-type numbers (hp,
+// speed, damage) live on ENEMIES above.
+export const ENEMY_AI = {
+  ATTACK_RANGE_X: 20, // px, x-distance at which an enemy stops approaching
+  ATTACK_RANGE_Z: 10, // z-distance tolerance for the same check
+  WINDUP_FRAMES: FEEL.ENEMY_TELEGRAPH_MIN_FRAMES, // 12: visible pose change before the hit
+  ATTACK_ACTIVE_START_FRAME: 2,
+  ATTACK_ACTIVE_END_FRAME: 5,
+  ATTACK_GAP_FRAMES: 8,  // gap between hits within a multi-hit combo
+  RECOVER_FRAMES: 30,
+  REACH: 16,
+
+  // Aggression governor / spawn manager (§1.3, §3 Commit 14). Enemies denied
+  // an attack slot hold at a per-slot offset instead of stacking on the
+  // player. Slot count matches SPAWN.MAX_ACTIVE.
+  CIRCLE_Z_OFFSETS: [-10, 10, -18, 18],
+  CIRCLE_X_PADDING: 10, // extra hold-distance per slot index beyond the first
+};
+
+// Sidewinder: strafe-and-dash pattern (§3 Commit 15).
+export const SIDEWINDER_AI = {
+  STRAFE_RADIUS: 40,        // px, x-distance kept while circling before dashing in
+  STRAFE_SPEED_MULT: 1,     // circling uses the base speed
+  DASH_SPEED_MULT: 3,       // speed while closing in for the strike
+  DASH_TRIGGER_RANGE: 55,   // px, starts the dash-in once this close while strafing
+  RETREAT_DISTANCE: 40,     // px, matches ENEMIES.sidewinder.retreatDistance
+  RETREAT_SPEED_MULT: 2,
+};
+
+// Constrictor: armored grab-and-squeeze (§3 Commit 15).
+export const CONSTRICTOR_AI = {
+  GRAB_RANGE_X: 16,
+  SQUEEZE_DAMAGE_INTERVAL_FRAMES: 60, // one damage tick per second
+  SQUEEZE_ESCAPE_MASHES: 8,           // attack presses needed to break free
+};
+
+// Spitting Cobra: keeps range, spits venom (§3 Commit 16).
+export const COBRA_AI = {
+  PROJECTILE_SPEED: 2,
+  Z_ALIGN_SPEED_MULT: 0.5,
+  WINDUP_FRAMES: 10,
+  RECOVER_FRAMES: 20,
+};
+
+// Generic projectile behavior (§1.4, Commit 16).
+export const PROJECTILE = {
+  LIFE_FRAMES: 120,
+};
+
+// Breakables and pickups (§3 Commit 23).
+export const PICKUP = {
+  BREAKABLE_HP: 8,
+  PICKUP_LIFE_FRAMES: 600,
+  SUSHI_HEAL: 30,
+  SCROLL_METER_PCT: 50,
+  COIN_SCORE: 500,
+};
+
+// Mamba Ninja: blocks, teleports after being hit enough times (§3 Commit 17).
+export const MAMBA_AI = {
+  TELEPORT_DISTANCE: 16, // px behind the target it reappears at
+};
