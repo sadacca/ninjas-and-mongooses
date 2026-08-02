@@ -1,8 +1,10 @@
 // Boot, canvas setup, fixed-timestep game loop.
 
-import { tickInput, isDown, getActionState } from './input.js';
-import { Entity, depthSort } from './entity.js';
+import { tickInput, getActionState } from './input.js';
+import { depthSort } from './entity.js';
 import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR } from './data.js';
+import { Player } from './player.js';
+import { drawSprite } from './gfx.js';
 
 const camera = { x: 0 };
 
@@ -20,25 +22,12 @@ let fpsFrameCount = 0;
 let fpsLastSample = performance.now();
 let fpsDisplay = 0;
 
-// --- Commit 4 debug scene: three boxes at different z, one controllable. ---
-const debugBoxes = [
-  Object.assign(new Entity({ x: 100, z: 10, w: 16, h: 24 }), { color: '#d03030', label: 'z=10' }),
-  Object.assign(new Entity({ x: 120, z: 24, w: 16, h: 24 }), { color: '#4ca832', label: 'z=24' }),
-  Object.assign(new Entity({ x: 140, z: 40, w: 16, h: 24 }), { color: '#3050c8', label: 'z=40' }),
-];
-const controlled = debugBoxes[0]; // P1 arrows: left/right move x, up/down move z
+const player1 = new Player('kage', 1, { x: 120, z: 24 });
+const entities = [player1];
 
 function update(dt) {
   tickInput();
-
-  controlled.vx = 0;
-  controlled.vz = 0;
-  if (isDown(1, 'left')) controlled.vx = -1.4;
-  if (isDown(1, 'right')) controlled.vx = 1.4;
-  if (isDown(1, 'up')) controlled.vz = -1.4;
-  if (isDown(1, 'down')) controlled.vz = 1.4;
-
-  for (const box of debugBoxes) box.update(dt);
+  for (const e of entities) e.update(dt);
 }
 
 const ACTIONS_ORDER = ['left', 'right', 'up', 'down', 'attack', 'jump', 'special', 'super', 'start'];
@@ -61,13 +50,10 @@ function render() {
   ctx.strokeStyle = '#404058';
   ctx.strokeRect(0, FLOOR.TOP, SCREEN.W, FLOOR.Z_MAX);
 
-  for (const box of depthSort(debugBoxes)) {
-    const pos = box.screenPos(camera, FLOOR.TOP);
-    ctx.fillStyle = box.color;
-    ctx.fillRect(pos.x - box.w / 2, pos.y - box.h, box.w, box.h);
-    ctx.fillStyle = '#fff';
-    ctx.font = '6px monospace';
-    ctx.fillText(box.label, pos.x - box.w / 2, pos.y - box.h - 2);
+  for (const e of depthSort(entities)) {
+    const pos = e.screenPos(camera, FLOOR.TOP);
+    const flip = e.facing < 0;
+    drawSprite(ctx, e.getSprite(), pos.x - e.w / 2, pos.y - e.h, flip);
   }
 
   ctx.font = '8px monospace';

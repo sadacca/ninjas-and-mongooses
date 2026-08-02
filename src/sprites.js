@@ -1,5 +1,157 @@
 // All sprite pixel data. One character = one pixel; '.' = transparent.
-// Palette indices are defined in gfx.js.
+// Palette indices are defined in gfx.js (see PALETTE).
+//
+// Humanoid frames below are built procedurally from rectangle "parts" rather
+// than typed pixel-by-pixel: paintRect() stamps parts into a color grid,
+// outlineSilhouette() finds the true silhouette edge and inks it black, then
+// small detail overlays (eyes, headbands, weapons) are stamped on top. The
+// exported values are still plain string-array sprites — decodeSprite() in
+// gfx.js has no idea they were generated.
+
+function blankGrid(w, h) {
+  return Array.from({ length: h }, () => Array(w).fill(null));
+}
+
+function paintRect(grid, x0, y0, w, h, color) {
+  const gh = grid.length;
+  const gw = grid[0].length;
+  for (let y = y0; y < y0 + h; y++) {
+    for (let x = x0; x < x0 + w; x++) {
+      if (x >= 0 && x < gw && y >= 0 && y < gh) grid[y][x] = color;
+    }
+  }
+}
+
+function paintPixel(grid, x, y, color) {
+  if (y >= 0 && y < grid.length && x >= 0 && x < grid[0].length) grid[y][x] = color;
+}
+
+// Replaces every silhouette-boundary pixel (filled pixel touching an empty
+// or out-of-bounds neighbor) with the outline color, in place.
+function outlineSilhouette(grid, outlineColor = 'k') {
+  const h = grid.length;
+  const w = grid[0].length;
+  const mask = grid.map((row) => row.map((c) => c !== null));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!mask[y][x]) continue;
+      const edge =
+        x === 0 || x === w - 1 || y === 0 || y === h - 1 ||
+        !mask[y][x - 1] || !mask[y][x + 1] || !mask[y - 1][x] || !mask[y + 1][x];
+      if (edge) grid[y][x] = outlineColor;
+    }
+  }
+}
+
+function toStrings(grid) {
+  return grid.map((row) => row.map((c) => c || '.').join(''));
+}
+
+// --- Humanoid builder (16x24) ----------------------------------------------
+// legPhase: 0 = together/idle, 1 = left-forward, 2 = together, 3 = right-forward
+// armPose: 'idle' | 'walk' | 'attack1' | 'attack2' | 'attack3' | 'block' | 'grab' | 'cast'
+function buildHumanoid({
+  bodyColor,
+  bodyDark,
+  skin = 's',
+  accent = 'y',
+  legPhase = 0,
+  armPose = 'idle',
+  crouch = 0,
+}) {
+  const W = 16;
+  const H = 24;
+  const grid = blankGrid(W, H);
+
+  const headY = 1 + crouch;
+  // Head
+  paintRect(grid, 6, headY, 4, 4, skin);
+  // Headband / ears accent
+  paintRect(grid, 5, headY, 6, 1, accent);
+
+  // Torso
+  const torsoY = headY + 4;
+  paintRect(grid, 5, torsoY, 6, 6, bodyColor);
+  paintRect(grid, 5, torsoY + 4, 6, 2, bodyDark);
+
+  // Arms (relative to torso)
+  if (armPose === 'idle' || armPose === 'walk') {
+    const swing = armPose === 'walk' ? (legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0) : 0;
+    paintRect(grid, 3, torsoY + 1 + Math.max(0, swing), 2, 4, bodyColor);
+    paintRect(grid, 11, torsoY + 1 + Math.max(0, -swing), 2, 4, bodyColor);
+  } else if (armPose === 'attack1' || armPose === 'attack2') {
+    paintRect(grid, 3, torsoY + 2, 2, 3, bodyColor);
+    paintRect(grid, 11, torsoY - 1, 5, 2, bodyColor); // extended striking arm
+  } else if (armPose === 'attack3') {
+    paintRect(grid, 2, torsoY - 1, 3, 2, bodyColor);
+    paintRect(grid, 11, torsoY - 2, 6, 2, bodyColor); // big finisher reach
+  } else if (armPose === 'block') {
+    paintRect(grid, 4, torsoY - 1, 3, 3, bodyColor);
+    paintRect(grid, 9, torsoY - 1, 3, 3, bodyColor);
+  } else if (armPose === 'grab') {
+    paintRect(grid, 3, torsoY + 1, 2, 3, bodyColor);
+    paintRect(grid, 11, torsoY, 4, 2, bodyColor);
+  } else if (armPose === 'cast') {
+    paintRect(grid, 4, torsoY - 2, 2, 4, bodyColor);
+    paintRect(grid, 10, torsoY - 2, 2, 4, bodyColor);
+  }
+
+  // Legs
+  const legY = torsoY + 6;
+  const legH = 6 - crouch;
+  let leftOffset = 0;
+  let rightOffset = 0;
+  if (legPhase === 1) { leftOffset = -1; rightOffset = 1; }
+  else if (legPhase === 3) { leftOffset = 1; rightOffset = -1; }
+
+  paintRect(grid, 5, legY + Math.max(0, leftOffset), 2, legH, bodyDark);
+  paintRect(grid, 9, legY + Math.max(0, rightOffset), 2, legH, bodyDark);
+
+  outlineSilhouette(grid);
+
+  // Eyes, stamped after outlining so they read clearly.
+  paintPixel(grid, 7, headY + 2, 'k');
+  paintPixel(grid, 8, headY + 2, 'k');
+
+  return toStrings(grid);
+}
+
+// --- Kage (Ninja) — 16x24 -----------------------------------------------
+
+const KAGE_BODY = { bodyColor: 'd', bodyDark: 'k', skin: 's', accent: 'r' };
+
+export const KAGE_IDLE = [
+  buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'idle' }),
+  buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+];
+
+export const KAGE_WALK = [
+  buildHumanoid({ ...KAGE_BODY, legPhase: 1, armPose: 'walk' }),
+  buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'walk' }),
+  buildHumanoid({ ...KAGE_BODY, legPhase: 3, armPose: 'walk' }),
+  buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'walk' }),
+];
+
+export const KAGE_JUMP_RISE = buildHumanoid({ ...KAGE_BODY, legPhase: 1, armPose: 'idle' });
+export const KAGE_JUMP_FALL = buildHumanoid({ ...KAGE_BODY, legPhase: 3, armPose: 'idle' });
+export const KAGE_LAND = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'idle', crouch: 2 });
+
+export const KAGE_ATTACK1 = buildHumanoid({ ...KAGE_BODY, legPhase: 1, armPose: 'attack1' });
+export const KAGE_ATTACK2 = buildHumanoid({ ...KAGE_BODY, legPhase: 3, armPose: 'attack2' });
+export const KAGE_ATTACK3 = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'attack3' });
+
+export const KAGE_JUMP_ATTACK = buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'attack2', crouch: 0 });
+export const KAGE_DASH = buildHumanoid({ ...KAGE_BODY, legPhase: 1, armPose: 'idle', crouch: 1 });
+export const KAGE_DASH_ATTACK = buildHumanoid({ ...KAGE_BODY, legPhase: 3, armPose: 'attack3', crouch: 1 });
+
+export const KAGE_HURT = buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const KAGE_KNOCKDOWN = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const KAGE_GETUP = buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+
+export const KAGE_GRAB = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'grab' });
+export const KAGE_CAST = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'cast' });
+
+// Rikki (Mongoose) frames are added in Commit 20 alongside co-op support.
 
 // 16x16 test sprite used to validate the pixel-art pipeline (Commit 2).
 export const SHURIKEN_TEST = [
