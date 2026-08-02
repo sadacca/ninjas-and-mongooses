@@ -412,6 +412,186 @@ export const FLOOR_TILE = [
   'llllllllllllllll',
 ];
 
+// --- Stage 2: Bamboo Forest tiles — 16x16 (§3 Commit 28) -------------------
+// Dusk sky, layered bamboo silhouettes, a dirt-and-grass floor.
+
+export const DUSK_SKY_TILE = [
+  'oooooooooooooooo',
+  'oooooooooooooooo',
+  'pppppppppppppppp',
+  'pppppppppppppppp',
+  'pppppppppppppppp',
+  'dddddddddddddddd',
+  'dddddddddddddddd',
+  'dddddddddddddddd',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+export const BAMBOO_STALK_TILE = [
+  '......kk........',
+  '......GG........',
+  '......GG........',
+  '......gg........',
+  'kk....gg........',
+  'GG....gg....kk..',
+  'GG....gg....GG..',
+  'gg....gg....GG..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+];
+
+export const FOREST_FLOOR_TILE = [
+  'GGGGGGGGGGGGGGGG',
+  'G..............G',
+  'G.n....n.......G',
+  'G..............G',
+  'G......n......nG',
+  'G..............G',
+  'Gn.............G',
+  'G..............G',
+  'G..............G',
+  'G.....n........G',
+  'G..............G',
+  'G..n.......n...G',
+  'G..............G',
+  'G..............G',
+  'G..............G',
+  'GGGGGGGGGGGGGGGG',
+];
+
+// --- Stage 3: Serpent Temple tiles — 16x16 (§3 Commit 28) ------------------
+// Torch-lit stone interior, orange/black palette, pillared background.
+
+export const TEMPLE_WALL_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'd..............d',
+  'd..............d',
+  'd.oo........oo.d',
+  'd.oo........oo.d',
+  'd..............d',
+  'dddddddddddddddd',
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'd..............d',
+  'd..............d',
+  'd..............d',
+  'd..............d',
+  'dddddddddddddddd',
+  'kkkkkkkkkkkkkkkk',
+];
+
+export const TEMPLE_PILLAR_TILE = [
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+];
+
+export const TEMPLE_FLOOR_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'k.d..d..d..d..dk',
+  'kdd.dd.dd.dd.ddk',
+  'k.d..d..d..d..dk',
+  'kkkkkkkkkkkkkkkk',
+  'k.d..d..d..d..dk',
+  'kdd.dd.dd.dd.ddk',
+  'k.d..d..d..d..dk',
+  'kkkkkkkkkkkkkkkk',
+  'k.d..d..d..d..dk',
+  'kdd.dd.dd.dd.ddk',
+  'k.d..d..d..d..dk',
+  'kkkkkkkkkkkkkkkk',
+  'k.d..d..d..d..dk',
+  'kdd.dd.dd.dd.ddk',
+  'k.d..d..d..d..dk',
+];
+
+// --- Stage 4: The Coil Fortress tiles — 16x16 (§3 Commit 28) ---------------
+// Red/black palette, lava glow background, the final approach.
+
+export const LAVA_GLOW_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'kkkkkkkkkkkkkkkk',
+  'kkrkkkkkkkkkrkkk',
+  'kkrkkkkrkkkkrkkk',
+  'kkorkkkrokkkorkk',
+  'korrkkkrrokkorrk',
+  'kkkkkkkkkkkkkkkk',
+  'kkkkkkkkkkkkkkkk',
+  'kkkkkkkkkkkkkkkk',
+  'kkkkkkkkkkkkkkkk',
+  'kkkkkkkkkkkkkkkk',
+  'kkkkkkkkkkkkkkkk',
+  'kkkkkkkkkkkkkkkk',
+  'kkkkkkkkkkkkkkkk',
+  'kkkkkkkkkkkkkkkk',
+  'kkkkkkkkkkkkkkkk',
+];
+
+export const FORTRESS_WALL_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'd.rr.......rr..d',
+  'd.rr.......rr..d',
+  'dddddddddddddddd',
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'd..rr.......rr.d',
+  'd..rr.......rr.d',
+  'dddddddddddddddd',
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'd.rr.......rr..d',
+  'd.rr.......rr..d',
+  'dddddddddddddddd',
+  'kkkkkkkkkkkkkkkk',
+];
+
+export const FORTRESS_FLOOR_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'k.d..........d.k',
+  'k.d..rrrrrr..d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..rrrrrr..d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k..............k',
+  'kkkkkkkkkkkkkkkk',
+];
+
 // --- Fang (Stage 1 boss, Constrictor variant) — 32x48 (§3 Commit 24) -------
 
 const FANG_BODY = { bodyColor: 'd', bodyDark: 'G', skin: 'G', accent: 'r' };

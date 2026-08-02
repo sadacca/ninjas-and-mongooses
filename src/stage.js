@@ -8,7 +8,12 @@
 
 import { CAMERA, FLOOR } from './data.js';
 import { drawSprite } from './gfx.js';
-import { ROOFTOP_TILE, ROOFTOP_TILE_WINDOW, SKY_TILE, FLOOR_TILE, CRATE, BARREL } from './sprites.js';
+import {
+  ROOFTOP_TILE, ROOFTOP_TILE_WINDOW, SKY_TILE, FLOOR_TILE, CRATE, BARREL,
+  DUSK_SKY_TILE, BAMBOO_STALK_TILE, FOREST_FLOOR_TILE,
+  TEMPLE_WALL_TILE, TEMPLE_PILLAR_TILE, TEMPLE_FLOOR_TILE,
+  LAVA_GLOW_TILE, FORTRESS_WALL_TILE, FORTRESS_FLOOR_TILE,
+} from './sprites.js';
 
 const TILE_SIZE = 16;
 
@@ -124,6 +129,150 @@ export function buildStage1() {
       { x: 160, z: 16, dropType: 'sushi', sprite: CRATE },
       { x: 400, z: 32, dropType: 'scroll', sprite: BARREL },
       { x: 750, z: 20, dropType: 'coin', sprite: CRATE },
+    ],
+  });
+}
+
+// --- Stage 2: Bamboo Forest (§3 Commit 28) ----------------------------------
+// Difficulty ramps by enemy mix, not HP (per §3's instruction): more
+// Sidewinders/Cobras than Stage 1, and everything appears together by the
+// final wave.
+
+export function buildStage2() {
+  return new Stage({
+    width: 1200,
+    name: 'Bamboo Forest',
+    layers: [
+      {
+        speedMult: CAMERA.FAR_LAYER_SPEED,
+        tileWidth: TILE_SIZE,
+        drawTile(ctx, screenX) {
+          drawSprite(ctx, DUSK_SKY_TILE, screenX, 0);
+        },
+      },
+      {
+        speedMult: CAMERA.MID_LAYER_SPEED,
+        tileWidth: TILE_SIZE * 2,
+        drawTile(ctx, screenX) {
+          const top = FLOOR.TOP - TILE_SIZE * 3;
+          for (let row = 0; row < 3; row++) {
+            drawSprite(ctx, BAMBOO_STALK_TILE, screenX, top + row * TILE_SIZE);
+          }
+        },
+      },
+      {
+        speedMult: CAMERA.FLOOR_LAYER_SPEED,
+        tileWidth: TILE_SIZE,
+        drawTile(ctx, screenX) {
+          for (let row = 0; row < 4; row++) {
+            drawSprite(ctx, FOREST_FLOOR_TILE, screenX, FLOOR.TOP + row * TILE_SIZE);
+          }
+        },
+      },
+    ],
+    waves: [
+      { at: 220, enemies: ['sidewinder', 'sidewinder'], lock: true },
+      { at: 600, enemies: ['viperGrunt', 'spittingCobra', 'spittingCobra'], lock: true },
+      { at: 980, enemies: ['constrictor', 'mambaNinja', 'sidewinder'], lock: false },
+    ],
+    boss: { typeId: 'twinVipers', at: 1150, name: 'Twin Vipers' },
+    breakables: [
+      { x: 180, z: 30, dropType: 'sushi', sprite: CRATE },
+      { x: 420, z: 12, dropType: 'scroll', sprite: BARREL },
+      { x: 760, z: 36, dropType: 'coin', sprite: CRATE },
+    ],
+  });
+}
+
+// --- Stage 3: Serpent Temple (§3 Commit 28) ---------------------------------
+// Torch-lit stone interior. Denser, more mixed waves than Stage 2 — up to
+// SPAWN.MAX_ACTIVE (4) types at once by the final wave.
+
+export function buildStage3() {
+  return new Stage({
+    width: 1200,
+    name: 'Serpent Temple',
+    layers: [
+      {
+        speedMult: CAMERA.FAR_LAYER_SPEED,
+        tileWidth: TILE_SIZE,
+        drawTile(ctx, screenX) {
+          const top = FLOOR.TOP - TILE_SIZE * 3;
+          for (let row = 0; row < 3; row++) drawSprite(ctx, TEMPLE_WALL_TILE, screenX, top + row * TILE_SIZE);
+        },
+      },
+      {
+        speedMult: CAMERA.MID_LAYER_SPEED,
+        tileWidth: TILE_SIZE * 4,
+        drawTile(ctx, screenX) {
+          drawSprite(ctx, TEMPLE_PILLAR_TILE, screenX, FLOOR.TOP - TILE_SIZE * 3);
+        },
+      },
+      {
+        speedMult: CAMERA.FLOOR_LAYER_SPEED,
+        tileWidth: TILE_SIZE,
+        drawTile(ctx, screenX) {
+          for (let row = 0; row < 4; row++) drawSprite(ctx, TEMPLE_FLOOR_TILE, screenX, FLOOR.TOP + row * TILE_SIZE);
+        },
+      },
+    ],
+    waves: [
+      { at: 220, enemies: ['mambaNinja', 'mambaNinja'], lock: true },
+      { at: 600, enemies: ['constrictor', 'constrictor'], lock: true },
+      { at: 980, enemies: ['spittingCobra', 'mambaNinja', 'sidewinder'], lock: false },
+    ],
+    boss: { typeId: 'nagaPriestess', at: 1150, name: 'Naga Priestess' },
+    breakables: [
+      { x: 200, z: 20, dropType: 'sushi', sprite: BARREL },
+      { x: 440, z: 34, dropType: 'scroll', sprite: CRATE },
+      { x: 780, z: 14, dropType: 'coin', sprite: BARREL },
+    ],
+  });
+}
+
+// --- Stage 4: The Coil Fortress (§3 Commit 28) ------------------------------
+// Red/black, lava glow — the final approach. Every Snake Army type shows up
+// before General Ouroboros.
+
+export function buildStage4() {
+  return new Stage({
+    width: 1200,
+    name: 'The Coil Fortress',
+    layers: [
+      {
+        speedMult: CAMERA.FAR_LAYER_SPEED,
+        tileWidth: TILE_SIZE,
+        drawTile(ctx, screenX) {
+          const top = FLOOR.TOP - TILE_SIZE * 3;
+          for (let row = 0; row < 3; row++) drawSprite(ctx, LAVA_GLOW_TILE, screenX, top + row * TILE_SIZE);
+        },
+      },
+      {
+        speedMult: CAMERA.MID_LAYER_SPEED,
+        tileWidth: TILE_SIZE * 3,
+        drawTile(ctx, screenX) {
+          const top = FLOOR.TOP - TILE_SIZE * 3;
+          for (let row = 0; row < 3; row++) drawSprite(ctx, FORTRESS_WALL_TILE, screenX, top + row * TILE_SIZE);
+        },
+      },
+      {
+        speedMult: CAMERA.FLOOR_LAYER_SPEED,
+        tileWidth: TILE_SIZE,
+        drawTile(ctx, screenX) {
+          for (let row = 0; row < 4; row++) drawSprite(ctx, FORTRESS_FLOOR_TILE, screenX, FLOOR.TOP + row * TILE_SIZE);
+        },
+      },
+    ],
+    waves: [
+      { at: 220, enemies: ['mambaNinja', 'constrictor', 'sidewinder'], lock: true },
+      { at: 600, enemies: ['spittingCobra', 'spittingCobra', 'mambaNinja'], lock: true },
+      { at: 980, enemies: ['constrictor', 'mambaNinja', 'sidewinder', 'spittingCobra'], lock: false },
+    ],
+    boss: { typeId: 'generalOuroboros', at: 1150, name: 'General Ouroboros' },
+    breakables: [
+      { x: 220, z: 28, dropType: 'sushi', sprite: CRATE },
+      { x: 460, z: 16, dropType: 'sushi', sprite: BARREL },
+      { x: 800, z: 32, dropType: 'scroll', sprite: CRATE },
     ],
   });
 }

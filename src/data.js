@@ -358,5 +358,21 @@ export const MUSIC = {
       bass: ['C3', null, null, null, 'Gs2', null, null, null, 'As2', null, null, null, 'F2', null, null, null],
       drums: ['kick', null, null, 'hihat', 'snare', null, 'hihat', null, 'kick', null, null, 'hihat', 'snare', null, 'hihat', null],
     },
+    // Stage 2-4 themes (§3 Commit 28), one per stage per §1.6/§3's plan.
+    stage2: {
+      melody: ['D5', null, 'F5', null, 'G5', null, 'F5', null, 'D5', null, null, null, 'A4', null, null, null],
+      bass: ['D3', null, null, null, 'A2', null, null, null, 'As2', null, null, null, 'G2', null, null, null],
+      drums: ['kick', null, 'hihat', null, 'snare', null, 'hihat', 'hihat', 'kick', null, 'hihat', null, 'snare', null, 'hihat', null],
+    },
+    stage3: {
+      melody: ['A4', null, 'As4', null, 'C5', null, 'As4', null, 'A4', null, null, null, 'E4', null, null, null],
+      bass: ['A2', null, null, null, 'E2', null, null, null, 'F2', null, null, null, 'Cs2', null, null, null],
+      drums: ['kick', null, null, 'hihat', 'snare', 'hihat', null, 'hihat', 'kick', null, null, 'hihat', 'snare', 'hihat', null, 'hihat'],
+    },
+    stage4: {
+      melody: ['E4', null, 'G4', null, 'Gs4', null, 'G4', null, 'E4', null, 'Cs4', null, 'D4', null, null, null],
+      bass: ['E2', null, null, 'E2', 'B1', null, null, 'B1', 'C2', null, null, 'C2', 'Gs1', null, null, null],
+      drums: ['kick', 'hihat', null, 'hihat', 'snare', 'hihat', null, 'hihat', 'kick', 'hihat', null, 'hihat', 'snare', 'hihat', 'kick', 'hihat'],
+    },
   },
 };

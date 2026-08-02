@@ -12,7 +12,7 @@ import {
   getAttackHitbox, getHurtbox, boxesOverlap, resolveHits, drawBox, applyHit,
   tickShake, getShakeOffset, tickFlash, getFlashAlpha,
 } from './combat.js';
-import { buildStage1, updateCamera, drawStage, lockCamera, unlockCamera } from './stage.js';
+import { buildStage1, buildStage2, buildStage3, buildStage4, updateCamera, drawStage, lockCamera, unlockCamera } from './stage.js';
 import { SUSHI_ICON, SCROLL_ICON, COIN_ICON } from './sprites.js';
 import { drawHud, registerComboHit, tickCombos } from './hud.js';
 import * as audio from './audio.js';
@@ -48,10 +48,13 @@ let fpsDisplay = 0;
 
 const PICKUP_SPRITES = { sushi: SUSHI_ICON, scroll: SCROLL_ICON, coin: COIN_ICON };
 
-// Stages in play order; Commit 28 appends buildStage2/3/4 here and nothing
-// else in this file needs to change — the last entry's boss defeat already
-// routes to Victory rather than Stage Clear.
-const STAGES = [buildStage1];
+// Stages in play order — the last entry's boss defeat routes to Victory
+// rather than Stage Clear, and nothing else here needed to change to add
+// these three (§3 Commit 28). Their bosses (Twin Vipers, Naga Priestess,
+// General Ouroboros) arrive in Commit 29; reaching one before then isn't
+// reachable in this commit's own testing since it requires clearing the
+// stage before it first, same as Stage 1 shipped two commits ahead of Fang.
+const STAGES = [buildStage1, buildStage2, buildStage3, buildStage4];
 
 // --- Scene state --------------------------------------------------------------
 let scene = Scene.TITLE;
@@ -120,6 +123,7 @@ function loadStage(idx) {
   for (const b of stage.breakables) {
     entities.push(new Breakable({ ...b, hp: PICKUP.BREAKABLE_HP }));
   }
+  audio.playMusic(`stage${idx + 1}`);
 }
 
 function startNewGame(p1CharId, p2CharId) {
