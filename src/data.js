@@ -291,6 +291,15 @@ export const PROJECTILE = {
   LIFE_FRAMES: 120,
 };
 
+// Breakables and pickups (§3 Commit 23).
+export const PICKUP = {
+  BREAKABLE_HP: 8,
+  PICKUP_LIFE_FRAMES: 600,
+  SUSHI_HEAL: 30,
+  SCROLL_METER_PCT: 50,
+  COIN_SCORE: 500,
+};
+
 // Mamba Ninja: blocks, teleports after being hit enough times (§3 Commit 17).
 export const MAMBA_AI = {
   TELEPORT_DISTANCE: 16, // px behind the target it reappears at

@@ -231,3 +231,41 @@ export class TrainingDummy extends Entity {
     this.hp -= amount;
   }
 }
+
+// A breakable crate/barrel (§3 Commit 23). Takes damage through the normal
+// combat pipeline; main.js spawns a Pickup at its position the moment it
+// dies, keyed by `dropType`.
+export class Breakable extends Entity {
+  constructor(opts = {}) {
+    super({ w: 16, h: 16, ...opts });
+    this.hp = opts.hp ?? 8;
+    this.maxHp = this.hp;
+    this.dropType = opts.dropType ?? null; // 'sushi' | 'scroll' | 'coin' | null
+    this.sprite = opts.sprite ?? null;
+    this.dropped = false; // guards against spawning its drop more than once
+  }
+
+  getSprite() {
+    return this.sprite;
+  }
+}
+
+// An item sitting on the floor that a player collects by walking over it
+// (§3 Commit 23). Despawns after lifeFrames if never collected.
+export class Pickup extends Entity {
+  constructor(opts = {}) {
+    super({ w: 8, h: 8, ...opts });
+    this.kind = opts.kind; // 'sushi' | 'scroll' | 'coin'
+    this.sprite = opts.sprite ?? null;
+    this.lifeTimer = opts.lifeFrames ?? 600;
+  }
+
+  updateBehavior() {
+    this.lifeTimer--;
+    if (this.lifeTimer <= 0) this.alive = false;
+  }
+
+  getSprite() {
+    return this.sprite;
+  }
+}

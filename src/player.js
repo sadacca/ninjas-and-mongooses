@@ -76,6 +76,7 @@ export class Player extends Entity {
     this.stats = stats;
     this.hp = stats.health;
     this.maxHp = stats.health;
+    this.score = 0; // formalized further in Commit 30
     this.state = 'idle';
     this.animFrame = 0;
     this.animTimer = 0;

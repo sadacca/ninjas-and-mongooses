@@ -400,6 +400,79 @@ export const FLOOR_TILE = [
   'llllllllllllllll',
 ];
 
+// --- Breakables and pickups (§3 Commit 23) ----------------------------------
+
+export const CRATE = [
+  '................',
+  '.kkkkkkkkkkkkkk.',
+  '.knNnNnNnNnNnNk.',
+  '.kNnNnNnNnNnNnk.',
+  '.knNnkkkkkkNnNk.',
+  '.kNnNknNnNknNnk.',
+  '.knNnknNnNknNnk.',
+  '.kNnNknNnNknNnk.',
+  '.knNnknNnNknNnk.',
+  '.kNnNknNnNknNnk.',
+  '.knNnknNnNknNnk.',
+  '.kNnNkkkkkkNnNk.',
+  '.knNnNnNnNnNnNk.',
+  '.kNnNnNnNnNnNnk.',
+  '.kkkkkkkkkkkkkk.',
+  '................',
+];
+
+export const BARREL = [
+  '................',
+  '..kkkkkkkkkkkk..',
+  '.kddddddddddddk.',
+  'kdGGGGGGGGGGGGdk',
+  'kdGddddddddddGdk',
+  'kdGdddddddddddk.',
+  'kdGdddddddddddk.',
+  'kdGGGGGGGGGGGGdk',
+  'kdGdddddddddddk.',
+  'kdGdddddddddddk.',
+  'kdGGGGGGGGGGGGdk',
+  'kdddddddddddddk.',
+  '.kdddddddddddk..',
+  '..kkkkkkkkkkkk..',
+  '................',
+  '................',
+];
+
+export const SUSHI_ICON = [
+  '........',
+  '.wwwwww.',
+  '.wrrrrw.',
+  '.wswsw..',
+  '.wswsw..',
+  '.wrrrrw.',
+  '.wwwwww.',
+  '........',
+];
+
+export const SCROLL_ICON = [
+  '........',
+  '.yyyyyy.',
+  '.y....y.',
+  '.ykkkky.',
+  '.ykkkky.',
+  '.y....y.',
+  '.yyyyyy.',
+  '........',
+];
+
+export const COIN_ICON = [
+  '........',
+  '..oooo..',
+  '.oyyyyo.',
+  '.oyoyyo.',
+  '.oyyoyo.',
+  '.oyyyyo.',
+  '..oooo..',
+  '........',
+];
+
 // 16x16 test sprite used to validate the pixel-art pipeline (Commit 2).
 export const SHURIKEN_TEST = [
   '................',

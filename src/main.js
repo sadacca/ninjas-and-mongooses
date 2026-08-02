@@ -1,8 +1,8 @@
 // Boot, canvas setup, fixed-timestep game loop.
 
 import { tickInput, getActionState, justPressed } from './input.js';
-import { depthSort, TrainingDummy, Projectile } from './entity.js';
-import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL, SPAWN } from './data.js';
+import { depthSort, TrainingDummy, Projectile, Breakable, Pickup } from './entity.js';
+import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL, SPAWN, SUPER, PICKUP } from './data.js';
 import { Player } from './player.js';
 import { Enemy, createEnemy, updateAggressionGovernor } from './enemy.js';
 import { drawSprite, drawSpriteSilhouette } from './gfx.js';
@@ -10,8 +10,8 @@ import {
   getAttackHitbox, getHurtbox, boxesOverlap, resolveHits, drawBox, applyHit,
   tickShake, getShakeOffset, tickFlash, getFlashAlpha,
 } from './combat.js';
-import { SUPER } from './data.js';
 import { buildStage1, updateCamera, drawStage, lockCamera, unlockCamera } from './stage.js';
+import { CRATE, BARREL, SUSHI_ICON, SCROLL_ICON, COIN_ICON } from './sprites.js';
 
 // Reach used to project an attacker's hitbox — Players keep it on
 // stats.reach, Enemies keep it directly on the instance.
@@ -44,6 +44,15 @@ const dummy = new TrainingDummy({ x: 135, z: 24 });
 // with").
 const dummy2 = new TrainingDummy({ x: 90, z: 24 });
 const entities = [player1, dummy, dummy2];
+
+// A few breakables scattered along stage 1, each with a guaranteed drop so
+// the mechanic is easy to find and verify (§3 Commit 23).
+const PICKUP_SPRITES = { sushi: SUSHI_ICON, scroll: SCROLL_ICON, coin: COIN_ICON };
+entities.push(
+  new Breakable({ x: 160, z: 16, dropType: 'sushi', sprite: CRATE, hp: PICKUP.BREAKABLE_HP }),
+  new Breakable({ x: 400, z: 32, dropType: 'scroll', sprite: BARREL, hp: PICKUP.BREAKABLE_HP }),
+  new Breakable({ x: 750, z: 20, dropType: 'coin', sprite: CRATE, hp: PICKUP.BREAKABLE_HP }),
+);
 
 // Enemies queued to spawn; the spawn manager below releases them as active
 // slots free up (never more than SPAWN.MAX_ACTIVE on screen at once, §1.3).
@@ -104,6 +113,38 @@ function resolveThrownCollisions() {
         thrownEntity.endThrow();
         break;
       }
+    }
+  }
+}
+
+// The instant a Breakable dies, drop its item at that spot (§3 Commit 23).
+function resolveBreakableDrops() {
+  for (const b of entities) {
+    if (!(b instanceof Breakable) || b.alive || b.dropped) continue;
+    b.dropped = true;
+    if (!b.dropType) continue;
+    entities.push(new Pickup({
+      x: b.x,
+      z: b.z,
+      kind: b.dropType,
+      sprite: PICKUP_SPRITES[b.dropType],
+      lifeFrames: PICKUP.PICKUP_LIFE_FRAMES,
+    }));
+  }
+}
+
+// A player walking over a Pickup collects it immediately (§3 Commit 23).
+function resolvePickups() {
+  for (const pickup of entities) {
+    if (!(pickup instanceof Pickup) || !pickup.alive) continue;
+    for (const p of [player1, player2]) {
+      if (!p || !p.alive) continue;
+      if (!boxesOverlap(getHurtbox(pickup), getHurtbox(p))) continue;
+      if (pickup.kind === 'sushi') p.hp = Math.min(p.maxHp, p.hp + PICKUP.SUSHI_HEAL);
+      else if (pickup.kind === 'scroll') p.superMeter = Math.min(SUPER.METER_MAX, p.superMeter + PICKUP.SCROLL_METER_PCT);
+      else if (pickup.kind === 'coin') p.score += PICKUP.COIN_SCORE;
+      pickup.alive = false;
+      break;
     }
   }
 }
@@ -189,6 +230,10 @@ function cleanupDead() {
     if (e instanceof Enemy && !e.alive && e.deathTimer > DEATH_CLEANUP_FRAMES) {
       entities.splice(i, 1);
     } else if (e instanceof Projectile && (e.destroyed || e.lifeTimer <= 0)) {
+      entities.splice(i, 1);
+    } else if (e instanceof Breakable && !e.alive && e.dropped) {
+      entities.splice(i, 1);
+    } else if (e instanceof Pickup && !e.alive) {
       entities.splice(i, 1);
     }
   }
@@ -289,6 +334,8 @@ function update(dt) {
   for (const e of entities) e.update(dt);
   resolveCombat();
   resolveThrownCollisions();
+  resolveBreakableDrops();
+  resolvePickups();
   spawnPendingProjectiles();
   resolveProjectiles();
   resolveSuperEffects();
