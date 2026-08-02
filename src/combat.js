@@ -78,6 +78,10 @@ export function applyHit(target, attacker, damage, { finisher = false } = {}) {
   attacker.hitstopTimer = hitstop;
   target.hitFlashTimer = FEEL.HIT_FLASH_FRAMES;
 
+  // Armored targets (Constrictor) take damage and flash, but don't flinch,
+  // knock back, or knock down below their armor threshold (§1.3).
+  if (target.armorThreshold && damage < target.armorThreshold) return;
+
   // Push the target away from the attacker, along the attacker's facing.
   const dir = attacker.facing >= 0 ? 1 : -1;
 

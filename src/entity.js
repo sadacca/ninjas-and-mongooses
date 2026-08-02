@@ -38,7 +38,15 @@ export class Entity {
     this.thrown = false;
     this.thrownTimer = 0;
     this.thrownBy = null;
+
+    // Grab-and-squeeze state (§3 Commit 15, Constrictor). Set externally by
+    // the grabbing enemy; updateSqueezed() is where the victim (Player)
+    // implements mashing free.
+    this.squeezedBy = null;
   }
+
+  // No-op by default; Player overrides this to handle mashing free.
+  updateSqueezed(dt) {}
 
   // Per-frame logic hook for subclasses (input handling, AI). Runs only
   // when the entity isn't frozen, hitstunned, or knocked down.
@@ -56,6 +64,13 @@ export class Entity {
 
     if (this.beingGrabbed) {
       return; // position/state is driven by the grabber each frame
+    }
+
+    if (this.squeezedBy) {
+      this.updateSqueezed(dt);
+      if (this.hitFlashTimer > 0) this.hitFlashTimer--;
+      this.postPhysics(dt);
+      return;
     }
 
     if (this.thrown) {

@@ -175,6 +175,51 @@ export const GRUNT_HURT = buildHumanoid({ ...GRUNT_BODY, legPhase: 2, armPose: '
 export const GRUNT_KNOCKDOWN = buildHumanoid({ ...GRUNT_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
 export const GRUNT_GETUP = buildHumanoid({ ...GRUNT_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
+// --- Sidewinder (Snake Army) — 16x24, lean and fast ------------------------
+
+const SIDEWINDER_BODY = { bodyColor: 'y', bodyDark: 'o', skin: 'o', accent: 'k' };
+
+export const SIDEWINDER_IDLE = [
+  buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'idle' }),
+  buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+];
+
+export const SIDEWINDER_WALK = [
+  buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 1, armPose: 'walk' }),
+  buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'walk' }),
+  buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 3, armPose: 'walk' }),
+  buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'walk' }),
+];
+
+export const SIDEWINDER_WINDUP = buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'block', crouch: 1 });
+export const SIDEWINDER_ATTACK = buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 1, armPose: 'attack3' });
+export const SIDEWINDER_HURT = buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const SIDEWINDER_KNOCKDOWN = buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const SIDEWINDER_GETUP = buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+
+// --- Constrictor (Snake Army) — 16x24, bulky and armored -------------------
+
+const CONSTRICTOR_BODY = { bodyColor: 'd', bodyDark: 'G', skin: 'G', accent: 'l' };
+
+export const CONSTRICTOR_IDLE = [
+  buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle' }),
+  buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+];
+
+export const CONSTRICTOR_WALK = [
+  buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 1, armPose: 'walk' }),
+  buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'walk' }),
+  buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 3, armPose: 'walk' }),
+  buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'walk' }),
+];
+
+export const CONSTRICTOR_WINDUP = buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'grab' });
+export const CONSTRICTOR_ATTACK = buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 1, armPose: 'attack1' });
+export const CONSTRICTOR_SQUEEZE = buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'grab' });
+export const CONSTRICTOR_HURT = buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const CONSTRICTOR_KNOCKDOWN = buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const CONSTRICTOR_GETUP = buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+
 // 16x16 test sprite used to validate the pixel-art pipeline (Commit 2).
 export const SHURIKEN_TEST = [
   '................',

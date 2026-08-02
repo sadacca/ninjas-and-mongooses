@@ -3,7 +3,7 @@
 // Commit 11: jump attack, dash, dash attack.
 
 import { Entity } from './entity.js';
-import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES, GRAB } from './data.js';
+import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES, GRAB, CONSTRICTOR_AI } from './data.js';
 import { isDown, justPressed, isBuffered, consumeBuffered } from './input.js';
 import { getAttackHitbox, getHurtbox, boxesOverlap } from './combat.js';
 import {
@@ -210,6 +210,24 @@ export class Player extends Entity {
     this.grabbing = null;
     this.grabKneeCount = 0;
     this.state = 'idle';
+  }
+
+  // Called by Entity.update() while squeezedBy (a Constrictor) is set — the
+  // player is locked in place and must mash attack to break free (§3
+  // Commit 15). Overrides Entity's no-op default.
+  updateSqueezed(dt) {
+    this.vx = 0;
+    this.vz = 0;
+    this.moving = false;
+    this.state = 'hurt'; // reuse the hurt pose; no dedicated squeeze art for players
+
+    if (justPressed(this.playerNum, 'attack')) {
+      this.squeezeMashCount = (this.squeezeMashCount || 0) + 1;
+      if (this.squeezeMashCount >= CONSTRICTOR_AI.SQUEEZE_ESCAPE_MASHES) {
+        this.squeezedBy = null;
+        this.squeezeMashCount = 0;
+      }
+    }
   }
 
   postPhysics(dt) {

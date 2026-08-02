@@ -4,7 +4,7 @@ import { tickInput, getActionState } from './input.js';
 import { depthSort, TrainingDummy } from './entity.js';
 import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL } from './data.js';
 import { Player } from './player.js';
-import { Enemy, updateAggressionGovernor } from './enemy.js';
+import { Enemy, createEnemy, updateAggressionGovernor } from './enemy.js';
 import { drawSprite, drawSpriteSilhouette } from './gfx.js';
 import { getAttackHitbox, getHurtbox, boxesOverlap, resolveHits, drawBox, applyHit, tickShake, getShakeOffset } from './combat.js';
 import { SPAWN } from './data.js';
@@ -39,13 +39,16 @@ const dummy = new TrainingDummy({ x: 135, z: 24 });
 const dummy2 = new TrainingDummy({ x: 90, z: 24 });
 const entities = [player1, dummy, dummy2];
 
-// Six queued grunts (§3 Commit 14 acceptance: "six queued grunts never
-// overwhelm the player unfairly"). The spawn manager below releases them
-// as slots free up, at most SPAWN.MAX_ACTIVE on screen at once.
+// Queued Snake Army wave (§3 Commit 14 acceptance: "six queued grunts never
+// overwhelm the player unfairly"; Commit 15 adds Sidewinder and Constrictor
+// to the mix). The spawn manager below releases them as slots free up, at
+// most SPAWN.MAX_ACTIVE on screen at once.
 const spawnQueue = [];
 for (let i = 0; i < 6; i++) {
   spawnQueue.push({ typeId: 'viperGrunt', x: 240 + i * 26, z: 8 + ((i * 11) % 40) });
 }
+spawnQueue.push({ typeId: 'sidewinder', x: 260, z: 24 });
+spawnQueue.push({ typeId: 'constrictor', x: 280, z: 24 });
 
 // Exposed for local debugging/inspection only; not used by game logic.
 window.__game = { player1, dummy, dummy2, entities, spawnQueue };
@@ -106,7 +109,7 @@ function updateSpawns() {
   while (spawnQueue.length > 0 && activeEnemyCount() < SPAWN.MAX_ACTIVE) {
     const cfg = spawnQueue.shift();
     const orbitSlot = nextFreeOrbitSlot();
-    entities.push(new Enemy(cfg.typeId, { x: cfg.x, z: cfg.z, facing: -1, orbitSlot }));
+    entities.push(createEnemy(cfg.typeId, { x: cfg.x, z: cfg.z, facing: -1, orbitSlot }));
   }
 }
 

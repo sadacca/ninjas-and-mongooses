@@ -4,8 +4,14 @@
 // later commits (15-17) add the rest of the Snake Army on top of this base.
 
 import { Entity } from './entity.js';
-import { ENEMIES, ENEMY_AI, SPAWN, FLOOR } from './data.js';
-import { GRUNT_IDLE, GRUNT_WALK, GRUNT_WINDUP, GRUNT_ATTACK, GRUNT_HURT, GRUNT_KNOCKDOWN, GRUNT_GETUP } from './sprites.js';
+import { ENEMIES, ENEMY_AI, SPAWN, FLOOR, SIDEWINDER_AI, CONSTRICTOR_AI, FEEL } from './data.js';
+import {
+  GRUNT_IDLE, GRUNT_WALK, GRUNT_WINDUP, GRUNT_ATTACK, GRUNT_HURT, GRUNT_KNOCKDOWN, GRUNT_GETUP,
+  SIDEWINDER_IDLE, SIDEWINDER_WALK, SIDEWINDER_WINDUP, SIDEWINDER_ATTACK, SIDEWINDER_HURT,
+  SIDEWINDER_KNOCKDOWN, SIDEWINDER_GETUP,
+  CONSTRICTOR_IDLE, CONSTRICTOR_WALK, CONSTRICTOR_WINDUP, CONSTRICTOR_ATTACK, CONSTRICTOR_SQUEEZE,
+  CONSTRICTOR_HURT, CONSTRICTOR_KNOCKDOWN, CONSTRICTOR_GETUP,
+} from './sprites.js';
 
 const IDLE_FRAME_HOLD = 24;
 const WALK_FRAME_HOLD = 8;
@@ -21,7 +27,30 @@ const SPRITE_SETS = {
     knockdown: [GRUNT_KNOCKDOWN],
     getup: [GRUNT_GETUP],
   },
+  sidewinder: {
+    idle: SIDEWINDER_IDLE,
+    walk: SIDEWINDER_WALK,
+    windup: [SIDEWINDER_WINDUP],
+    attack: [SIDEWINDER_ATTACK],
+    hurt: [SIDEWINDER_HURT],
+    knockdown: [SIDEWINDER_KNOCKDOWN],
+    getup: [SIDEWINDER_GETUP],
+  },
+  constrictor: {
+    idle: CONSTRICTOR_IDLE,
+    walk: CONSTRICTOR_WALK,
+    windup: [CONSTRICTOR_WINDUP],
+    attack: [CONSTRICTOR_ATTACK],
+    squeeze: [CONSTRICTOR_SQUEEZE],
+    hurt: [CONSTRICTOR_HURT],
+    knockdown: [CONSTRICTOR_KNOCKDOWN],
+    getup: [CONSTRICTOR_GETUP],
+  },
 };
+
+function capitalize(s) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
 
 export class Enemy extends Entity {
   constructor(typeId, opts = {}) {
@@ -36,6 +65,7 @@ export class Enemy extends Entity {
     this.comboHits = cfg.comboHits ?? 1;
     this.points = cfg.points;
     this.reach = ENEMY_AI.REACH;
+    this.armorThreshold = cfg.armorThreshold ?? null; // hits below this deal no flinch/knockback (Constrictor)
 
     this.target = null; // assigned externally each frame by main.js's spawn/AI director
     this.aiState = 'idle';
@@ -67,6 +97,7 @@ export class Enemy extends Entity {
       this.vx = 0;
       this.vz = 0;
       this.deathTimer++;
+      if (this.target && this.target.squeezedBy === this) this.target.squeezedBy = null;
       return;
     }
 
@@ -76,31 +107,21 @@ export class Enemy extends Entity {
       this.hitboxActive = false;
       this.aiState = 'idle';
       this.state = 'idle';
+      if (this.target && this.target.squeezedBy === this) this.target.squeezedBy = null;
       return;
     }
 
-    switch (this.aiState) {
-      case 'idle':
-        this.aiState = 'approach';
-        break;
-      case 'approach':
-        this.doApproach();
-        break;
-      case 'circle':
-        this.doCircle();
-        break;
-      case 'windup':
-        this.doWindup();
-        break;
-      case 'attack':
-        this.doAttack();
-        break;
-      case 'recover':
-        this.doRecover();
-        break;
-      default:
-        this.aiState = 'idle';
+    if (this.aiState === 'idle') {
+      this.aiState = 'approach';
+      return;
     }
+
+    // Generic dispatch to doApproach()/doWindup()/doAttack()/etc. so
+    // subclasses can add new states (Sidewinder's 'retreat', Constrictor's
+    // 'squeeze') without overriding this whole method.
+    const handler = this[`do${capitalize(this.aiState)}`];
+    if (handler) handler.call(this);
+    else this.aiState = 'idle';
   }
 
   // Runs after physics every frame regardless of state (hurt/knockdown
@@ -240,6 +261,145 @@ export class Enemy extends Entity {
     const frames = this.spriteFrames();
     return frames[Math.min(this.animFrame, frames.length - 1)];
   }
+}
+
+// --- Sidewinder: strafes at range, dashes in, retreats after a hit --------
+
+export class SidewinderEnemy extends Enemy {
+  constructor(opts = {}) {
+    super('sidewinder', opts);
+    this.strafePhase = Math.random() * Math.PI * 2;
+    this.hitLandedThisAttack = false;
+  }
+
+  doApproach() {
+    const dx = this.target.x - this.x;
+    const dz = this.target.z - this.z;
+    if (dx !== 0) this.facing = dx > 0 ? 1 : -1;
+
+    if (Math.abs(dx) > SIDEWINDER_AI.DASH_TRIGGER_RANGE) {
+      // Out of striking range: circle at a distance rather than walking
+      // straight in, so it reads as evasive rather than a plain grunt.
+      this.strafePhase += 0.05;
+      const desiredX = this.target.x - Math.sign(dx || 1) * SIDEWINDER_AI.STRAFE_RADIUS;
+      const dToDesired = desiredX - this.x;
+      this.vx = Math.abs(dToDesired) < 2 ? 0 : Math.sign(dToDesired) * this.speed;
+      this.vz = Math.sin(this.strafePhase) * this.speed;
+      this.state = 'walk';
+      return;
+    }
+
+    const inRangeX = Math.abs(dx) <= ENEMY_AI.ATTACK_RANGE_X;
+    const inRangeZ = Math.abs(dz) <= ENEMY_AI.ATTACK_RANGE_Z;
+
+    if (inRangeX && inRangeZ) {
+      if (!this.canAttack) {
+        this.aiState = 'circle';
+        this.state = 'walk';
+        return;
+      }
+      this.vx = 0;
+      this.vz = 0;
+      this.aiState = 'windup';
+      this.aiTimer = 0;
+      this.state = 'windup';
+      return;
+    }
+
+    // Dash in fast once within striking distance.
+    this.vx = inRangeX ? 0 : Math.sign(dx) * this.speed * SIDEWINDER_AI.DASH_SPEED_MULT;
+    this.vz = inRangeZ ? 0 : Math.sign(dz) * this.speed;
+    this.state = 'walk';
+  }
+
+  doAttack() {
+    // main.js's resolveCombat() runs once per logic frame, after every
+    // entity's update() — including this one — so a hit landed this frame
+    // only becomes visible in hitTargets on the *next* call. Check at the
+    // top, before super.doAttack() potentially clears it for a new sub-cycle.
+    if (this.hitTargets.size > 0) this.hitLandedThisAttack = true;
+
+    super.doAttack();
+
+    if (this.aiState === 'recover' && this.hitLandedThisAttack) {
+      this.aiState = 'retreat';
+      this.aiTimer = 0;
+      this.hitLandedThisAttack = false;
+      this.state = 'walk';
+    }
+  }
+
+  doRetreat() {
+    this.aiTimer++;
+    const dx = this.target.x - this.x;
+    const away = dx > 0 ? -1 : 1;
+    this.vx = away * this.speed * SIDEWINDER_AI.RETREAT_SPEED_MULT;
+    this.vz = 0;
+    this.state = 'walk';
+    if (this.aiTimer >= SIDEWINDER_AI.RETREAT_DISTANCE / (this.speed * SIDEWINDER_AI.RETREAT_SPEED_MULT)) {
+      this.aiState = 'approach';
+      this.aiTimer = 0;
+    }
+  }
+}
+
+// --- Constrictor: armored; grabs and squeezes instead of striking --------
+
+export class ConstrictorEnemy extends Enemy {
+  constructor(opts = {}) {
+    super('constrictor', opts);
+  }
+
+  doWindup() {
+    this.aiTimer++;
+    this.state = 'windup';
+    if (this.aiTimer < ENEMY_AI.WINDUP_FRAMES) return;
+
+    const grabbable = this.target.alive && !this.target.knockedDown && !this.target.beingGrabbed && !this.target.squeezedBy;
+    if (grabbable) {
+      this.target.squeezedBy = this;
+      this.target.squeezeMashCount = 0;
+      this.aiState = 'squeeze';
+      this.aiTimer = 0;
+      this.state = 'squeeze';
+    } else {
+      this.aiState = 'attack';
+      this.aiTimer = 0;
+      this.hitTargets.clear();
+      this.state = 'attack';
+    }
+  }
+
+  doSqueeze() {
+    this.aiTimer++;
+    this.vx = 0;
+    this.vz = 0;
+    this.state = 'squeeze';
+
+    if (this.target.squeezedBy !== this) {
+      // The player escaped by mashing attack (Player.updateSqueezed()).
+      this.aiState = 'recover';
+      this.aiTimer = 0;
+      return;
+    }
+
+    this.target.x = this.x + this.facing * CONSTRICTOR_AI.GRAB_RANGE_X;
+    this.target.z = this.z;
+
+    if (this.aiTimer % CONSTRICTOR_AI.SQUEEZE_DAMAGE_INTERVAL_FRAMES === 0) {
+      this.target.takeDamage(this.cfg.squeezeDamagePerSec);
+      this.target.hitFlashTimer = FEEL.HIT_FLASH_FRAMES;
+    }
+  }
+}
+
+// Picks the right Enemy subclass for a type ID; every spawn should go
+// through this rather than `new Enemy(...)` directly once a type has its
+// own subclass.
+export function createEnemy(typeId, opts = {}) {
+  if (typeId === 'sidewinder') return new SidewinderEnemy(opts);
+  if (typeId === 'constrictor') return new ConstrictorEnemy(opts);
+  return new Enemy(typeId, opts);
 }
 
 // Grants at most SPAWN.MAX_ATTACKING enemies permission to be in windup or

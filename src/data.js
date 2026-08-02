@@ -230,3 +230,20 @@ export const ENEMY_AI = {
   CIRCLE_Z_OFFSETS: [-10, 10, -18, 18],
   CIRCLE_X_PADDING: 10, // extra hold-distance per slot index beyond the first
 };
+
+// Sidewinder: strafe-and-dash pattern (§3 Commit 15).
+export const SIDEWINDER_AI = {
+  STRAFE_RADIUS: 40,        // px, x-distance kept while circling before dashing in
+  STRAFE_SPEED_MULT: 1,     // circling uses the base speed
+  DASH_SPEED_MULT: 3,       // speed while closing in for the strike
+  DASH_TRIGGER_RANGE: 55,   // px, starts the dash-in once this close while strafing
+  RETREAT_DISTANCE: 40,     // px, matches ENEMIES.sidewinder.retreatDistance
+  RETREAT_SPEED_MULT: 2,
+};
+
+// Constrictor: armored grab-and-squeeze (§3 Commit 15).
+export const CONSTRICTOR_AI = {
+  GRAB_RANGE_X: 16,
+  SQUEEZE_DAMAGE_INTERVAL_FRAMES: 60, // one damage tick per second
+  SQUEEZE_ESCAPE_MASHES: 8,           // attack presses needed to break free
+};
