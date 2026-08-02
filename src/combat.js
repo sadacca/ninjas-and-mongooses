@@ -5,6 +5,8 @@
 // if all three axis ranges overlap — this is what makes z-positioning
 // (front/back on the floor) matter as much as x-positioning.
 
+import { FEEL, KNOCKBACK, PHYSICS } from './data.js';
+
 function rangesOverlap(aMin, aMax, bMin, bMax) {
   return aMin < bMax && bMin < aMax;
 }
@@ -47,18 +49,77 @@ export function getAttackHitbox(attacker, reach) {
 }
 
 // Applies `attackerHitbox` against every entity in `targets`, skipping any
-// entity already present in `alreadyHit` (a Set), and skipping dead entities.
-// Returns the list of entities newly hit this call; callers should add them
-// to `alreadyHit` themselves so a single attack instance can't hit twice.
+// entity already present in `alreadyHit` (a Set), dead entities, and entities
+// currently invincible (last frames of knockdown getup). Returns the list of
+// entities newly hit this call; callers should add them to `alreadyHit`
+// themselves so a single attack instance can't hit twice.
 export function resolveHits(attackerHitbox, targets, alreadyHit) {
   const hit = [];
   for (const target of targets) {
-    if (!target.alive || alreadyHit.has(target)) continue;
+    if (!target.alive || target.invincible || alreadyHit.has(target)) continue;
     if (boxesOverlap(attackerHitbox, getHurtbox(target))) {
       hit.push(target);
     }
   }
   return hit;
+}
+
+// --- Hit reactions (§2 Commit 10): hitstop, flash, knockback, knockdown ----
+
+// Applies damage plus the full hit-reaction package to `target`, and applies
+// matching hitstop to `attacker` too ("freeze both attacker and victim").
+// `finisher` (the 3rd combo hit) knocks the target down instead of just
+// staggering it.
+export function applyHit(target, attacker, damage, { finisher = false } = {}) {
+  target.takeDamage(damage);
+
+  const hitstop = finisher ? FEEL.HITSTOP_FINISHER_FRAMES : FEEL.HITSTOP_NORMAL_FRAMES;
+  target.hitstopTimer = hitstop;
+  attacker.hitstopTimer = hitstop;
+  target.hitFlashTimer = FEEL.HIT_FLASH_FRAMES;
+
+  // Push the target away from the attacker, along the attacker's facing.
+  const dir = attacker.facing >= 0 ? 1 : -1;
+
+  if (finisher) {
+    target.knockedDown = true;
+    target.landed = false;
+    target.vy = Math.sqrt(2 * PHYSICS.GRAVITY * KNOCKBACK.FINISHER_KNOCKUP_HEIGHT);
+    target.vx = dir * KNOCKBACK.FINISHER_PUSH_SPEED;
+    requestShake(FEEL.SHAKE_FINISHER.px, FEEL.SHAKE_FINISHER.frames);
+  } else {
+    target.hurtTimer = KNOCKBACK.HURT_FRAMES;
+    target.vx = dir * KNOCKBACK.NORMAL_SPEED;
+    target.state = 'hurt';
+  }
+}
+
+// --- Screen shake ------------------------------------------------------------
+
+let shakeFramesLeft = 0;
+let shakeMagnitude = 0;
+
+export function requestShake(px, frames) {
+  // A stronger/longer shake always wins over a weaker one in progress.
+  if (px >= shakeMagnitude) {
+    shakeMagnitude = px;
+    shakeFramesLeft = frames;
+  }
+}
+
+// Call once per logic frame to age the shake.
+export function tickShake() {
+  if (shakeFramesLeft > 0) shakeFramesLeft--;
+  if (shakeFramesLeft === 0) shakeMagnitude = 0;
+}
+
+// Returns a random {x, y} jitter offset for the current frame's render.
+export function getShakeOffset() {
+  if (shakeFramesLeft <= 0) return { x: 0, y: 0 };
+  return {
+    x: Math.round((Math.random() * 2 - 1) * shakeMagnitude),
+    y: Math.round((Math.random() * 2 - 1) * shakeMagnitude),
+  };
 }
 
 // --- Debug visualization (F1 toggle in main.js) -----------------------------

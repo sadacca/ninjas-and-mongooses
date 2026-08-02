@@ -4,8 +4,8 @@ import { tickInput, getActionState } from './input.js';
 import { depthSort, TrainingDummy } from './entity.js';
 import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR } from './data.js';
 import { Player } from './player.js';
-import { drawSprite } from './gfx.js';
-import { getAttackHitbox, getHurtbox, resolveHits, drawBox } from './combat.js';
+import { drawSprite, drawSpriteSilhouette } from './gfx.js';
+import { getAttackHitbox, getHurtbox, resolveHits, drawBox, applyHit, tickShake, getShakeOffset } from './combat.js';
 
 const camera = { x: 0 };
 
@@ -47,7 +47,7 @@ function resolveCombat() {
     const newlyHit = resolveHits(hitbox, targets, attacker.hitTargets);
     for (const target of newlyHit) {
       attacker.hitTargets.add(target);
-      target.takeDamage(attacker.currentAttackDamage());
+      applyHit(target, attacker, attacker.currentAttackDamage(), { finisher: attacker.comboStep === 3 });
     }
   }
 }
@@ -58,6 +58,7 @@ function update(dt) {
   // input, not before, or justPressed() would always read false.
   for (const e of entities) e.update(dt);
   resolveCombat();
+  tickShake();
   tickInput();
 }
 
@@ -74,8 +75,12 @@ function renderInputDebug() {
 }
 
 function render() {
+  const shake = getShakeOffset();
+  ctx.save();
+  ctx.translate(shake.x, shake.y);
+
   ctx.fillStyle = '#10102a';
-  ctx.fillRect(0, 0, SCREEN.W, SCREEN.H);
+  ctx.fillRect(-4, -4, SCREEN.W + 8, SCREEN.H + 8);
 
   // Floor band guide.
   ctx.strokeStyle = '#404058';
@@ -83,12 +88,17 @@ function render() {
 
   for (const e of depthSort(entities)) {
     const pos = e.screenPos(camera, FLOOR.TOP);
+    const flashing = e.hitFlashTimer > 0;
     if (e instanceof Player) {
       const flip = e.facing < 0;
-      drawSprite(ctx, e.getSprite(), pos.x - e.w / 2, pos.y - e.h, flip);
+      if (flashing) {
+        drawSpriteSilhouette(ctx, e.getSprite(), pos.x - e.w / 2, pos.y - e.h, flip, '#ffffff');
+      } else {
+        drawSprite(ctx, e.getSprite(), pos.x - e.w / 2, pos.y - e.h, flip);
+      }
     } else {
       // TrainingDummy: simple placeholder box until enemies exist (Commit 13).
-      ctx.fillStyle = '#9040a8';
+      ctx.fillStyle = flashing ? '#ffffff' : '#9040a8';
       ctx.fillRect(pos.x - e.w / 2, pos.y - e.h, e.w, e.h);
     }
   }
@@ -109,6 +119,7 @@ function render() {
   ctx.fillText(`Dummy HP: ${dummy.hp} (hits: ${dummy.hitCount})`, 4, 40);
 
   renderInputDebug();
+  ctx.restore();
 }
 
 function frame(now) {

@@ -1,10 +1,12 @@
-// Base entity: the 2.5D beat-'em-up plane (x, z, y) + simple physics.
+// Base entity: the 2.5D beat-'em-up plane (x, z, y) + simple physics, plus
+// the shared hit-reaction pipeline (hitstop, hit flash, knockback, knockdown)
+// every combatant (players, enemies, the training dummy) goes through.
 //
 // x = horizontal world position
 // z = depth on the floor, clamped to [FLOOR.Z_MIN, FLOOR.Z_MAX] (0 = front, 48 = back)
 // y = height off the ground (0 = standing), only affected by gravity
 
-import { PHYSICS, FLOOR } from './data.js';
+import { PHYSICS, FLOOR, FEEL, KNOCKBACK } from './data.js';
 
 export class Entity {
   constructor({ x = 0, y = 0, z = 0, w = 16, h = 24, facing = 1 } = {}) {
@@ -20,9 +22,39 @@ export class Entity {
     this.state = 'idle';
     this.hp = 100;
     this.alive = true;
+
+    // Hit-reaction state, shared by every subclass (§2 Commit 10).
+    this.hitstopTimer = 0;   // both attacker and victim freeze for this many frames
+    this.hitFlashTimer = 0;  // render as solid white while > 0
+    this.hurtTimer = 0;      // light hitstun (non-finisher hits)
+    this.knockedDown = false;
+    this.landed = false;     // has the knockdown arc touched the floor yet
+    this.getupTimer = 0;
+    this.invincible = false; // true during the last frames of getup
   }
 
+  // Per-frame logic hook for subclasses (input handling, AI). Runs only
+  // when the entity isn't frozen, hitstunned, or knocked down.
+  updateBehavior(dt) {}
+
+  // Per-frame hook that runs after physics every frame regardless of state
+  // (e.g. animation advancement).
+  postPhysics(dt) {}
+
   update(dt) {
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer--;
+      return; // fully frozen: no physics, no behavior, no animation
+    }
+
+    if (this.knockedDown) {
+      this.updateKnockdown();
+    } else if (this.hurtTimer > 0) {
+      this.updateHurt();
+    } else {
+      this.updateBehavior(dt);
+    }
+
     this.x += this.vx;
     this.z += this.vz;
     this.y += this.vy;
@@ -32,10 +64,62 @@ export class Entity {
     } else {
       this.y = 0;
       this.vy = 0;
+      if (this.knockedDown && !this.landed) {
+        this.landed = true;
+        this.vx = 0;
+        this.vz = 0;
+        this.getupTimer = FEEL.KNOCKDOWN_GETUP_FRAMES;
+      }
     }
 
     if (this.z < FLOOR.Z_MIN) this.z = FLOOR.Z_MIN;
     if (this.z > FLOOR.Z_MAX) this.z = FLOOR.Z_MAX;
+
+    if (this.hitFlashTimer > 0) this.hitFlashTimer--;
+
+    this.postPhysics(dt);
+  }
+
+  updateHurt() {
+    this.hurtTimer--;
+    if (this.hurtTimer <= 0) {
+      this.vx = 0;
+      this.vz = 0;
+      this.state = 'idle';
+    } else {
+      this.vx *= KNOCKBACK.NORMAL_FRICTION;
+      this.vz *= KNOCKBACK.NORMAL_FRICTION;
+      this.state = 'hurt';
+    }
+  }
+
+  updateKnockdown() {
+    if (!this.landed) {
+      this.vx *= KNOCKBACK.NORMAL_FRICTION;
+      this.state = 'knockdown';
+      this.invincible = false;
+      return;
+    }
+    this.getupTimer--;
+    this.invincible = this.getupTimer > 0 && this.getupTimer <= FEEL.KNOCKDOWN_INVINCIBLE_FRAMES;
+    this.state = this.invincible ? 'getup' : 'knockdown';
+    if (this.getupTimer <= 0) {
+      this.knockedDown = false;
+      this.landed = false;
+      this.invincible = false;
+      this.state = 'idle';
+    }
+  }
+
+  // Base damage application. Called by combat.js's applyHit(), which also
+  // drives hitstop/flash/knockback — don't call this directly for combat hits.
+  takeDamage(amount) {
+    if (!this.alive) return;
+    this.hp -= amount;
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.alive = false;
+    }
   }
 
   // Screen-space position, per the projection rule in the design doc.
@@ -45,21 +129,15 @@ export class Entity {
       y: floorTop + this.z - this.y,
     };
   }
-
-  // Base damage application. Hit reactions (hitstop, flash, knockback) are
-  // layered on top of this in combat.js / Commit 10.
-  takeDamage(amount) {
-    if (!this.alive) return;
-    this.hp -= amount;
-    if (this.hp <= 0) {
-      this.hp = 0;
-      this.alive = false;
-    }
-  }
 }
 
-// A stationary, undying target used to verify hit detection in isolation
-// (Commit 9's acceptance criteria). Not used once real enemies exist.
+// Sorts entities by z ascending, so lower z (nearer camera) draws last (on top).
+export function depthSort(entities) {
+  return [...entities].sort((a, b) => a.z - b.z);
+}
+
+// A stationary target used to verify hit detection and hit-feel in isolation
+// (Commits 9-10's acceptance criteria). Not used once real enemies exist.
 export class TrainingDummy extends Entity {
   constructor(opts = {}) {
     super({ w: 16, h: 24, ...opts });
@@ -68,17 +146,8 @@ export class TrainingDummy extends Entity {
     this.hitCount = 0;
   }
 
-  update() {
-    // Deliberately does not move or clamp — it's a fixed target.
-  }
-
   takeDamage(amount) {
     this.hitCount++;
     this.hp -= amount;
   }
-}
-
-// Sorts entities by z ascending, so lower z (nearer camera) draws last (on top).
-export function depthSort(entities) {
-  return [...entities].sort((a, b) => a.z - b.z);
 }

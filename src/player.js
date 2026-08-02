@@ -7,6 +7,7 @@ import { isDown, justPressed, isBuffered, consumeBuffered } from './input.js';
 import {
   KAGE_IDLE, KAGE_WALK, KAGE_JUMP_RISE, KAGE_JUMP_FALL, KAGE_LAND,
   KAGE_ATTACK1, KAGE_ATTACK2, KAGE_ATTACK3,
+  KAGE_HURT, KAGE_KNOCKDOWN, KAGE_GETUP,
 } from './sprites.js';
 
 const IDLE_FRAME_HOLD = 20; // logic frames per idle animation frame (slow)
@@ -23,6 +24,9 @@ const SPRITE_SETS = {
     attack1: [KAGE_ATTACK1],
     attack2: [KAGE_ATTACK2],
     attack3: [KAGE_ATTACK3],
+    hurt: [KAGE_HURT],
+    knockdown: [KAGE_KNOCKDOWN],
+    getup: [KAGE_GETUP],
   },
 };
 
@@ -60,11 +64,15 @@ export class Player extends Entity {
     this.hitTargets = new Set(); // targets already hit by the current attack instance
   }
 
-  update(dt) {
+  // Called by Entity.update() only when not frozen (hitstop), hitstunned, or
+  // knocked down — those shared reactions live in entity.js.
+  updateBehavior(dt) {
     this.handleAttack();
     this.readMovementInput();
-    super.update(dt);
-    this.resolveLanding();
+  }
+
+  postPhysics(dt) {
+    if (!this.knockedDown && this.hurtTimer <= 0) this.resolveLanding();
     this.advanceAnimation();
   }
 

@@ -39,6 +39,15 @@ export const ATTACK = {
   ACTIVE_END_FRAME: 7,
 };
 
+// Hit reactions (§2 Commit 10): knockback impulses and hitstun timing.
+export const KNOCKBACK = {
+  NORMAL_SPEED: 3,          // px/frame, initial push on a non-finisher hit
+  NORMAL_FRICTION: 0.8,     // knockback vx/vz multiplied by this each frame
+  HURT_FRAMES: 12,          // light hitstun duration on a non-finisher hit
+  FINISHER_PUSH_SPEED: 3.5, // px/frame, horizontal push on a finisher knockdown
+  FINISHER_KNOCKUP_HEIGHT: 22, // px, arc peak height on a finisher knockdown
+};
+
 // --- Playable characters (§1.2) -------------------------------------------
 
 export const CHARACTERS = {
