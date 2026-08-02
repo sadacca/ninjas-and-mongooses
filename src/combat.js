@@ -135,6 +135,27 @@ export function getShakeOffset() {
   };
 }
 
+// --- Full-screen flash (super activation, §3 Commit 19) ---------------------
+
+let flashFramesLeft = 0;
+let flashTotalFrames = 0;
+
+export function requestFlash(frames) {
+  flashFramesLeft = frames;
+  flashTotalFrames = frames;
+}
+
+// Call once per logic frame to age the flash.
+export function tickFlash() {
+  if (flashFramesLeft > 0) flashFramesLeft--;
+}
+
+// 0..1, fading out linearly over the flash's duration.
+export function getFlashAlpha() {
+  if (flashTotalFrames <= 0) return 0;
+  return flashFramesLeft / flashTotalFrames;
+}
+
 // --- Debug visualization (F1 toggle in main.js) -----------------------------
 
 export function drawBox(ctx, box, camera, floorTop, color) {

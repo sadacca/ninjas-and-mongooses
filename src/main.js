@@ -6,7 +6,11 @@ import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL, SPAWN } from './
 import { Player } from './player.js';
 import { Enemy, createEnemy, updateAggressionGovernor } from './enemy.js';
 import { drawSprite, drawSpriteSilhouette } from './gfx.js';
-import { getAttackHitbox, getHurtbox, boxesOverlap, resolveHits, drawBox, applyHit, tickShake, getShakeOffset } from './combat.js';
+import {
+  getAttackHitbox, getHurtbox, boxesOverlap, resolveHits, drawBox, applyHit,
+  tickShake, getShakeOffset, tickFlash, getFlashAlpha,
+} from './combat.js';
+import { SUPER } from './data.js';
 
 // Reach used to project an attacker's hitbox — Players keep it on
 // stats.reach, Enemies keep it directly on the instance.
@@ -70,7 +74,12 @@ function resolveCombat() {
     const newlyHit = resolveHits(hitbox, targets, attacker.hitTargets);
     for (const target of newlyHit) {
       attacker.hitTargets.add(target);
-      applyHit(target, attacker, attacker.currentAttackDamage(), { finisher: !!attacker.attackKnocksDown });
+      const damage = attacker.currentAttackDamage();
+      applyHit(target, attacker, damage, { finisher: !!attacker.attackKnocksDown });
+      // Super meter fills 1% per point of damage dealt (§3 Commit 19).
+      if (attacker instanceof Player) {
+        attacker.superMeter = Math.min(SUPER.METER_MAX, attacker.superMeter + damage);
+      }
     }
   }
 }
@@ -166,9 +175,35 @@ function resolveProjectiles() {
         if (p.refundAmount && p.owner) {
           p.owner.hp = Math.min(p.owner.maxHp, p.owner.hp + p.refundAmount);
         }
+        if (p.owner instanceof Player) {
+          p.owner.superMeter = Math.min(SUPER.METER_MAX, p.owner.superMeter + p.damage);
+        }
         p.destroyed = true;
         break;
       }
+    }
+  }
+}
+
+// Drains any pending super effect (set on the impact frame of a super's
+// animation) and applies it to the right set of enemies (§3 Commit 19).
+function resolveSuperEffects() {
+  for (const p of entities) {
+    if (!(p instanceof Player) || !p.pendingSuperEffect) continue;
+    const effect = p.pendingSuperEffect;
+    p.pendingSuperEffect = null;
+
+    let targets = entities.filter((e) => e instanceof Enemy && e.alive);
+    if (effect.mode === 'nearest') {
+      targets = targets
+        .sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))
+        .slice(0, effect.count);
+    }
+
+    for (const t of targets) {
+      t.takeDamage(effect.damage);
+      t.hitFlashTimer = FEEL.HIT_FLASH_FRAMES;
+      t.hitstopTimer = Math.max(t.hitstopTimer, FEEL.HITSTOP_SUPER_FRAMES);
     }
   }
 }
@@ -187,9 +222,11 @@ function update(dt) {
   resolveThrownCollisions();
   spawnPendingProjectiles();
   resolveProjectiles();
+  resolveSuperEffects();
   updateSpawns();
   cleanupDead();
   tickShake();
+  tickFlash();
   tickInput();
 }
 
@@ -252,8 +289,17 @@ function render() {
   const enemies = entities.filter((e) => e instanceof Enemy);
   const attacking = enemies.filter((e) => e.aiState === 'windup' || e.aiState === 'attack').length;
   ctx.fillText(`Enemies active: ${enemies.length} attacking: ${attacking} queued: ${spawnQueue.length}`, 4, 60);
+  ctx.fillStyle = '#f8d848';
+  ctx.fillText(`Super: ${Math.round(player1.superMeter)}%`, 4, 70);
 
   renderInputDebug();
+
+  const flashAlpha = getFlashAlpha();
+  if (flashAlpha > 0) {
+    ctx.fillStyle = `rgba(255,255,255,${flashAlpha})`;
+    ctx.fillRect(-4, -4, SCREEN.W + 8, SCREEN.H + 8);
+  }
+
   ctx.restore();
 }
 

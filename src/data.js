@@ -63,6 +63,17 @@ export const SPECIAL = {
   PROJECTILE_LIFE_FRAMES: 90,
 };
 
+// Super meter and supers (§3 Commit 19). Meter fills 1 point per point of
+// damage dealt, empties the instant it's spent, and resets on death
+// (handled where death is detected). Per-character damage/targeting lives
+// on CHARACTERS[id].super.
+export const SUPER = {
+  METER_MAX: 100,
+  DURATION_FRAMES: 30,
+  IMPACT_FRAME: 10, // frame within the animation the damage actually lands
+  FLASH_FRAMES: 12,
+};
+
 // Grab and throw (§3 Commit 12).
 export const GRAB = {
   RANGE: 18,               // px, how close a walking player must be to grab

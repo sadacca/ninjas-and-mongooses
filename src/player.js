@@ -3,9 +3,9 @@
 // Commit 11: jump attack, dash, dash attack.
 
 import { Entity } from './entity.js';
-import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES, GRAB, CONSTRICTOR_AI, SPECIAL } from './data.js';
+import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES, GRAB, CONSTRICTOR_AI, SPECIAL, SUPER } from './data.js';
 import { isDown, justPressed, isBuffered, consumeBuffered } from './input.js';
-import { getAttackHitbox, getHurtbox, boxesOverlap } from './combat.js';
+import { getAttackHitbox, getHurtbox, boxesOverlap, requestShake, requestFlash } from './combat.js';
 import {
   KAGE_IDLE, KAGE_WALK, KAGE_JUMP_RISE, KAGE_JUMP_FALL, KAGE_LAND,
   KAGE_ATTACK1, KAGE_ATTACK2, KAGE_ATTACK3, KAGE_JUMP_ATTACK,
@@ -91,6 +91,12 @@ export class Player extends Entity {
     this.specialTimer = 0;
     this.specialCost = 0;
     this.pendingProjectiles = []; // drained into real Projectile entities by main.js
+
+    // Super meter and super (§3 Commit 19).
+    this.superMeter = 0;
+    this.superActive = false;
+    this.superTimer = 0;
+    this.pendingSuperEffect = null; // drained by main.js's resolveSuperEffects()
   }
 
   // Called by Entity.update() only when not frozen (hitstop), hitstunned, or
@@ -105,19 +111,74 @@ export class Player extends Entity {
       this.updateSpecial();
       return;
     }
+    if (this.superActive) {
+      this.updateSuper();
+      return;
+    }
     this.handleAttack();
     this.handleDash();
     this.readMovementInput();
     this.tryStartGrab();
     this.tryStartSpecial();
+    this.tryStartSuper();
   }
 
-  // Walking-into-range grab and the special share the "free to act" gate,
-  // so this only fires when nothing else claimed the frame first.
+  // Walking-into-range grab, the special, and the super all share the "free
+  // to act" gate, so each only fires when nothing else claimed the frame.
   tryStartSpecial() {
     if (this.attacking || this.dashing || this.airborne || this.landRecoveryTimer > 0) return;
     if (!justPressed(this.playerNum, 'special')) return;
     this.startSpecial();
+  }
+
+  tryStartSuper() {
+    if (this.attacking || this.dashing || this.airborne || this.landRecoveryTimer > 0) return;
+    if (this.superMeter < SUPER.METER_MAX) return;
+    if (!justPressed(this.playerNum, 'super')) return;
+    this.startSuper();
+  }
+
+  startSuper() {
+    this.superMeter = 0; // empties the instant it's spent
+    this.superActive = true;
+    this.superTimer = 0;
+    this.attacking = true;
+    this.state = 'cast';
+    this.animFrame = 0;
+    this.animTimer = 0;
+    this.invincible = true;
+
+    requestShake(FEEL.SHAKE_SUPER.px, FEEL.SHAKE_SUPER.frames);
+    requestFlash(SUPER.FLASH_FRAMES);
+    // Takes effect next frame (this frame already passed Entity.update()'s
+    // hitstop check) — still reads as "the super freezes the moment it fires".
+    this.hitstopTimer = FEEL.HITSTOP_SUPER_FRAMES;
+  }
+
+  updateSuper() {
+    this.superTimer++;
+    if (this.superTimer === SUPER.IMPACT_FRAME) {
+      this.pendingSuperEffect = this.buildSuperEffect();
+    }
+    if (this.superTimer >= SUPER.DURATION_FRAMES) {
+      this.superActive = false;
+      this.attacking = false;
+      this.invincible = false;
+      this.state = 'idle';
+    }
+  }
+
+  buildSuperEffect() {
+    const s = this.stats.super;
+    if (s.hitsAllOnScreen) return { damage: s.damage, mode: 'all' };
+    if (s.hitsNearestCount) return { damage: s.damage, mode: 'nearest', count: s.hitsNearestCount };
+    return null;
+  }
+
+  // Super meter resets on death (§3 Commit 19).
+  takeDamage(amount) {
+    super.takeDamage(amount);
+    if (!this.alive) this.superMeter = 0;
   }
 
   startSpecial() {
