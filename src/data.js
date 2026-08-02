@@ -228,6 +228,52 @@ export const BOSSES = {
     summonType: 'viperGrunt',
     summonHpFraction2: 0.5,         // summoned grunts spawn at 50% HP
   },
+
+  // Stage 2 boss (§1.6, §3 Commit 29): two regular-sized enemies that fight
+  // in sync — whichever gets in range first leads the telegraph/strike, the
+  // other joins the instant it's also in range (see enemy.js's TwinViperBoss).
+  twinVipers: {
+    id: 'twinVipers',
+    name: 'Twin Vipers',
+    hp: 110, // each, independently
+    speed: 1.3,
+    damagePerHit: 6,
+    comboHits: 2,
+    points: 2500,
+  },
+
+  // Stage 3 boss: summons repeatedly (every 25% max HP lost, not just once
+  // like Fang) and fights entirely at range with a curse bolt.
+  nagaPriestess: {
+    id: 'nagaPriestess',
+    name: 'Naga Priestess',
+    hp: 220,
+    speed: 0.8,
+    boltDamage: 10,
+    boltSpeed: 3,
+    boltIntervalFrames: 100,
+    summonThresholds: [0.75, 0.5, 0.25],
+    summonCount: 2,
+    summonType: 'viperGrunt',
+    summonHpFraction: 0.5,
+    points: 3500,
+  },
+
+  // Stage 4 (final) boss: a real two-phase fight — phase 2 kicks in at 50%
+  // HP with a speed boost and Coil Slam, an omnidirectional unblockable AOE
+  // no earlier attack in the game uses (every other attack is frontal-only).
+  generalOuroboros: {
+    id: 'generalOuroboros',
+    name: 'General Ouroboros',
+    hp: 300,
+    speed: 0.8,
+    damagePerHit: 10,
+    points: 5000,
+    phase2HpFraction: 0.5,
+    phase2SpeedMult: 1.6,
+    coilSlamDamage: 22,
+    coilSlamTelegraphFrames: 22,
+  },
 };
 
 export const BOSS_ENTRANCE_FRAMES = 90; // camera-locked pause before the fight starts
@@ -327,4 +373,71 @@ export const PICKUP = {
 // Mamba Ninja: blocks, teleports after being hit enough times (§3 Commit 17).
 export const MAMBA_AI = {
   TELEPORT_DISTANCE: 16, // px behind the target it reappears at
+};
+
+// HUD (§3 Commit 25). Lives/continues are fully wired into a game-over flow
+// in Commit 27 — for now the HUD just displays the count.
+export const HUD = {
+  START_LIVES: 3,
+  GHOST_DRAIN_PER_FRAME: 0.5, // hp/frame the "damage taken" ghost bar lags by
+};
+
+// --- Scoring, ranking, persistence (§3 Commit 30) ---------------------------
+// Killing an enemy awards its ENEMIES/BOSSES `points` value, multiplied by
+// whichever combo tier is active when the killing blow lands (§2.9's combo
+// counter, tracked in hud.js). Clearing a stage adds a no-damage bonus (if
+// untouched) and a time bonus that decays the longer the stage took.
+export const SCORE = {
+  COMBO_TIERS: [
+    { count: 20, multiplier: 4 },
+    { count: 10, multiplier: 3 },
+    { count: 5, multiplier: 2 },
+  ],
+  NO_DAMAGE_BONUS: 1000,
+  TIME_BONUS_MAX: 2000,
+  TIME_BONUS_PAR_FRAMES: 180 * 60, // 3 minutes at 60fps: full time bonus inside this
+  TIME_BONUS_ZERO_FRAMES: 600 * 60, // 10 minutes: time bonus floors to 0 past this
+  HIGH_SCORE_KEY: 'ninjasAndMongooses.highScores',
+  HIGH_SCORE_MAX_ENTRIES: 10,
+};
+
+// --- Audio (§3 Commit 26) ----------------------------------------------------
+// Chiptune sequencer data: fixed-length step arrays looped at
+// FRAMES_PER_STEP logic frames per step. A step is a note-name string
+// ('C4'), or null for a rest; drum steps are 'kick' | 'snare' | 'hihat' |
+// null. melody/bass/drums must all be the same length per track.
+// Stage themes for stages 2-4 are added alongside those stages in Commit 28.
+export const MUSIC = {
+  FRAMES_PER_STEP: 8, // 7.5 steps/sec at 60 logic fps
+  SFX_VOLUME: 0.35,
+  MUSIC_VOLUME: 0.22,
+
+  TRACKS: {
+    title: {
+      melody: ['E5', null, 'G5', null, 'B5', null, 'E6', null, 'B5', null, 'G5', null, 'E5', null, null, null],
+      bass: ['E3', null, null, null, 'B3', null, null, null, 'C4', null, null, null, 'G3', null, null, null],
+      drums: ['kick', null, 'hihat', null, 'snare', null, 'hihat', null, 'kick', null, 'hihat', null, 'snare', null, 'hihat', null],
+    },
+    stage1: {
+      melody: ['C5', null, 'D5', null, 'Ds5', null, 'D5', null, 'C5', null, null, null, 'Gs4', null, null, null],
+      bass: ['C3', null, null, null, 'Gs2', null, null, null, 'As2', null, null, null, 'F2', null, null, null],
+      drums: ['kick', null, null, 'hihat', 'snare', null, 'hihat', null, 'kick', null, null, 'hihat', 'snare', null, 'hihat', null],
+    },
+    // Stage 2-4 themes (§3 Commit 28), one per stage per §1.6/§3's plan.
+    stage2: {
+      melody: ['D5', null, 'F5', null, 'G5', null, 'F5', null, 'D5', null, null, null, 'A4', null, null, null],
+      bass: ['D3', null, null, null, 'A2', null, null, null, 'As2', null, null, null, 'G2', null, null, null],
+      drums: ['kick', null, 'hihat', null, 'snare', null, 'hihat', 'hihat', 'kick', null, 'hihat', null, 'snare', null, 'hihat', null],
+    },
+    stage3: {
+      melody: ['A4', null, 'As4', null, 'C5', null, 'As4', null, 'A4', null, null, null, 'E4', null, null, null],
+      bass: ['A2', null, null, null, 'E2', null, null, null, 'F2', null, null, null, 'Cs2', null, null, null],
+      drums: ['kick', null, null, 'hihat', 'snare', 'hihat', null, 'hihat', 'kick', null, null, 'hihat', 'snare', 'hihat', null, 'hihat'],
+    },
+    stage4: {
+      melody: ['E4', null, 'G4', null, 'Gs4', null, 'G4', null, 'E4', null, 'Cs4', null, 'D4', null, null, null],
+      bass: ['E2', null, null, 'E2', 'B1', null, null, 'B1', 'C2', null, null, 'C2', 'Gs1', null, null, null],
+      drums: ['kick', 'hihat', null, 'hihat', 'snare', 'hihat', null, 'hihat', 'kick', 'hihat', null, 'hihat', 'snare', 'hihat', 'kick', 'hihat'],
+    },
+  },
 };

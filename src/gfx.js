@@ -82,6 +82,14 @@ export function drawSprite(ctx, sprite, x, y, flipX = false) {
   }
 }
 
+// Draws a region (sx, sy, sw, sh) of a decoded sprite scaled/positioned at
+// (dx, dy, dw, dh) — used to crop a bust portrait out of a full character
+// frame for the HUD (§3 Commit 25).
+export function drawSpriteRegion(ctx, sprite, sx, sy, sw, sh, dx, dy, dw, dh) {
+  const canvas = getCachedCanvas(sprite);
+  ctx.drawImage(canvas, sx, sy, sw, sh, Math.round(dx), Math.round(dy), dw, dh);
+}
+
 // Draws a sprite entirely as solid `color` (used for hit-flash).
 export function drawSpriteSilhouette(ctx, sprite, x, y, flipX, color) {
   const canvas = getCachedCanvas(sprite);
