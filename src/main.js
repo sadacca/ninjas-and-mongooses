@@ -1,6 +1,6 @@
 // Boot, canvas setup, fixed-timestep game loop.
 
-import { tickInput, getActionState } from './input.js';
+import { tickInput, getActionState, justPressed } from './input.js';
 import { depthSort, TrainingDummy, Projectile } from './entity.js';
 import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL, SPAWN } from './data.js';
 import { Player } from './player.js';
@@ -35,6 +35,7 @@ let fpsLastSample = performance.now();
 let fpsDisplay = 0;
 
 const player1 = new Player('kage', 1, { x: 120, z: 24 });
+let player2 = null; // P2 may join mid-stage by pressing Start (§3 Commit 20)
 const dummy = new TrainingDummy({ x: 135, z: 24 });
 // Second dummy, further along x, so a throw has something to collide with
 // (Commit 12's "thrown enemies deal 10 dmg to any other enemy they collide
@@ -56,7 +57,7 @@ spawnQueue.push({ typeId: 'spittingCobra', x: 300, z: 24 });
 spawnQueue.push({ typeId: 'mambaNinja', x: 320, z: 24 });
 
 // Exposed for local debugging/inspection only; not used by game logic.
-window.__game = { player1, dummy, dummy2, entities, spawnQueue };
+window.__game = { player1, get player2() { return player2; }, dummy, dummy2, entities, spawnQueue };
 
 let debugBoxes = false;
 window.addEventListener('keydown', (e) => {
@@ -66,11 +67,20 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// P2 joins by pressing Start; spawns as Rikki next to Player 1 (§3 Commit 20).
+// Full character-select UI arrives with the title/menu flow in Commit 27.
+function tryJoinPlayer2() {
+  if (player2 || !justPressed(2, 'start')) return;
+  player2 = new Player('rikki', 2, { x: player1.x - 20, z: player1.z, facing: player1.facing });
+  entities.push(player2);
+}
+
 function resolveCombat() {
   for (const attacker of entities) {
     if (!attacker.hitboxActive) continue;
     const hitbox = getAttackHitbox(attacker, getReach(attacker));
-    const targets = entities.filter((e) => e !== attacker);
+    // Friendly fire is off: players never hit each other (§3 Commit 20).
+    const targets = entities.filter((e) => e !== attacker && !(attacker instanceof Player && e instanceof Player));
     const newlyHit = resolveHits(hitbox, targets, attacker.hitTargets);
     for (const target of newlyHit) {
       attacker.hitTargets.add(target);
@@ -208,13 +218,24 @@ function resolveSuperEffects() {
   }
 }
 
+// Picks whichever active player is closest in x, so enemies engage
+// whoever's nearest rather than always ganging up on P1 (§3 Commit 20).
+function nearestAlivePlayer(x) {
+  const alivePlayers = [player1, player2].filter((p) => p && p.alive);
+  if (alivePlayers.length === 0) return null;
+  return alivePlayers.reduce((a, b) => (Math.abs(a.x - x) <= Math.abs(b.x - x) ? a : b));
+}
+
 function update(dt) {
+  tryJoinPlayer2();
+
   // tickInput() ages the buffer and clears justPressed()'s one-frame flag;
   // it must run after entities have had a chance to read this frame's
   // input, not before, or justPressed() would always read false.
+  const grabCandidates = entities.filter((e) => !(e instanceof Player)); // friendly fire off: never grab a teammate
   for (const e of entities) {
-    if (e instanceof Player) e.setGrabCandidates(entities);
-    if (e instanceof Enemy) e.target = player1; // nearest-player targeting arrives with co-op (Commit 20)
+    if (e instanceof Player) e.setGrabCandidates(grabCandidates);
+    if (e instanceof Enemy) e.target = nearestAlivePlayer(e.x);
   }
   updateAggressionGovernor(entities.filter((e) => e instanceof Enemy));
   for (const e of entities) e.update(dt);

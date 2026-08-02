@@ -151,7 +151,40 @@ export const KAGE_GETUP = buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'i
 export const KAGE_GRAB = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'grab' });
 export const KAGE_CAST = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'cast' });
 
-// Rikki (Mongoose) frames are added in Commit 20 alongside co-op support.
+// --- Rikki (Mongoose) — 16x24 -----------------------------------------------
+
+const RIKKI_BODY = { bodyColor: 'n', bodyDark: 'N', skin: 'N', accent: 'w' };
+
+export const RIKKI_IDLE = [
+  buildHumanoid({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle' }),
+  buildHumanoid({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+];
+
+export const RIKKI_WALK = [
+  buildHumanoid({ ...RIKKI_BODY, legPhase: 1, armPose: 'walk' }),
+  buildHumanoid({ ...RIKKI_BODY, legPhase: 2, armPose: 'walk' }),
+  buildHumanoid({ ...RIKKI_BODY, legPhase: 3, armPose: 'walk' }),
+  buildHumanoid({ ...RIKKI_BODY, legPhase: 2, armPose: 'walk' }),
+];
+
+export const RIKKI_JUMP_RISE = buildHumanoid({ ...RIKKI_BODY, legPhase: 1, armPose: 'idle' });
+export const RIKKI_JUMP_FALL = buildHumanoid({ ...RIKKI_BODY, legPhase: 3, armPose: 'idle' });
+export const RIKKI_LAND = buildHumanoid({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle', crouch: 2 });
+
+export const RIKKI_ATTACK1 = buildHumanoid({ ...RIKKI_BODY, legPhase: 1, armPose: 'attack1' });
+export const RIKKI_ATTACK2 = buildHumanoid({ ...RIKKI_BODY, legPhase: 3, armPose: 'attack2' });
+export const RIKKI_ATTACK3 = buildHumanoid({ ...RIKKI_BODY, legPhase: 0, armPose: 'attack3' });
+
+export const RIKKI_JUMP_ATTACK = buildHumanoid({ ...RIKKI_BODY, legPhase: 2, armPose: 'attack2' });
+export const RIKKI_DASH = buildHumanoid({ ...RIKKI_BODY, legPhase: 1, armPose: 'idle', crouch: 1 });
+export const RIKKI_DASH_ATTACK = buildHumanoid({ ...RIKKI_BODY, legPhase: 3, armPose: 'attack3', crouch: 1 });
+
+export const RIKKI_HURT = buildHumanoid({ ...RIKKI_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const RIKKI_KNOCKDOWN = buildHumanoid({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const RIKKI_GETUP = buildHumanoid({ ...RIKKI_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+
+export const RIKKI_GRAB = buildHumanoid({ ...RIKKI_BODY, legPhase: 0, armPose: 'grab' });
+export const RIKKI_CAST = buildHumanoid({ ...RIKKI_BODY, legPhase: 0, armPose: 'cast' });
 
 // --- Viper Grunt (Snake Army) — 16x24 --------------------------------------
 

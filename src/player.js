@@ -11,6 +11,10 @@ import {
   KAGE_ATTACK1, KAGE_ATTACK2, KAGE_ATTACK3, KAGE_JUMP_ATTACK,
   KAGE_DASH, KAGE_DASH_ATTACK, KAGE_GRAB, KAGE_CAST,
   KAGE_HURT, KAGE_KNOCKDOWN, KAGE_GETUP,
+  RIKKI_IDLE, RIKKI_WALK, RIKKI_JUMP_RISE, RIKKI_JUMP_FALL, RIKKI_LAND,
+  RIKKI_ATTACK1, RIKKI_ATTACK2, RIKKI_ATTACK3, RIKKI_JUMP_ATTACK,
+  RIKKI_DASH, RIKKI_DASH_ATTACK, RIKKI_GRAB, RIKKI_CAST,
+  RIKKI_HURT, RIKKI_KNOCKDOWN, RIKKI_GETUP,
   SHURIKEN,
 } from './sprites.js';
 
@@ -36,6 +40,24 @@ const SPRITE_SETS = {
     hurt: [KAGE_HURT],
     knockdown: [KAGE_KNOCKDOWN],
     getup: [KAGE_GETUP],
+  },
+  rikki: {
+    idle: RIKKI_IDLE,
+    walk: RIKKI_WALK,
+    jumpRise: [RIKKI_JUMP_RISE],
+    jumpFall: [RIKKI_JUMP_FALL],
+    land: [RIKKI_LAND],
+    attack1: [RIKKI_ATTACK1],
+    attack2: [RIKKI_ATTACK2],
+    attack3: [RIKKI_ATTACK3],
+    jumpAttack: [RIKKI_JUMP_ATTACK],
+    dash: [RIKKI_DASH],
+    dashAttack: [RIKKI_DASH_ATTACK],
+    grab: [RIKKI_GRAB],
+    cast: [RIKKI_CAST],
+    hurt: [RIKKI_HURT],
+    knockdown: [RIKKI_KNOCKDOWN],
+    getup: [RIKKI_GETUP],
   },
 };
 
@@ -190,7 +212,9 @@ export class Player extends Entity {
     this.specialActive = true;
     this.specialTimer = 0;
     this.attacking = true; // reuses the same movement/facing lock as an attack
-    this.state = 'cast';
+    // Melee-style specials (Rikki's Spin-Dash) read better as the dash pose;
+    // ranged ones (Kage's shuriken spread) as the casting pose.
+    this.state = this.stats.special.travelDistance ? 'dash' : 'cast';
     this.animFrame = 0;
     this.animTimer = 0;
     this.invincible = true; // frames 1-8
