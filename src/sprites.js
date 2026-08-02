@@ -267,6 +267,17 @@ export const MAMBA_GETUP = buildHumanoid({ ...MAMBA_BODY, legPhase: 2, armPose: 
 
 // --- Projectiles — 8x8 (§1.4, Commit 16) -----------------------------------
 
+export const SHURIKEN = [
+  '........',
+  '...kk...',
+  '..klwk..',
+  '.klwwwk.',
+  'kwwwwwwk',
+  '.klwwwk.',
+  '..klwk..',
+  '...kk...',
+];
+
 export const VENOM_GLOB = [
   '........',
   '..kggk..',

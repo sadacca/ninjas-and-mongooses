@@ -188,7 +188,10 @@ export function depthSort(entities) {
 // player's attack hitbox, and damages whatever it hits otherwise. `owner`
 // is excluded from its own collision so it can't hit whoever fired it.
 export class Projectile extends Entity {
-  constructor({ x = 0, y = 0, z = 0, vx = 0, vz = 0, w = 8, h = 8, damage = 6, owner = null, sprite = null, lifeFrames = 120 } = {}) {
+  constructor({
+    x = 0, y = 0, z = 0, vx = 0, vz = 0, w = 8, h = 8, damage = 6, owner = null,
+    sprite = null, lifeFrames = 120, refundAmount = 0,
+  } = {}) {
     super({ x, y, z, w, h, facing: vx >= 0 ? 1 : -1 });
     this.vx = vx;
     this.vz = vz;
@@ -198,6 +201,9 @@ export class Projectile extends Entity {
     this.lifeTimer = lifeFrames;
     this.destroyed = false;
     this.hitTargets = new Set(); // hits at most one target before being destroyed
+    // Refunded to `owner` if this projectile connects (§3 Commit 18's
+    // "HP cost is not applied if the special connects" rule).
+    this.refundAmount = refundAmount;
   }
 
   updateBehavior() {

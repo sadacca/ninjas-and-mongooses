@@ -3,14 +3,15 @@
 // Commit 11: jump attack, dash, dash attack.
 
 import { Entity } from './entity.js';
-import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES, GRAB, CONSTRICTOR_AI } from './data.js';
+import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES, GRAB, CONSTRICTOR_AI, SPECIAL } from './data.js';
 import { isDown, justPressed, isBuffered, consumeBuffered } from './input.js';
 import { getAttackHitbox, getHurtbox, boxesOverlap } from './combat.js';
 import {
   KAGE_IDLE, KAGE_WALK, KAGE_JUMP_RISE, KAGE_JUMP_FALL, KAGE_LAND,
   KAGE_ATTACK1, KAGE_ATTACK2, KAGE_ATTACK3, KAGE_JUMP_ATTACK,
-  KAGE_DASH, KAGE_DASH_ATTACK, KAGE_GRAB,
+  KAGE_DASH, KAGE_DASH_ATTACK, KAGE_GRAB, KAGE_CAST,
   KAGE_HURT, KAGE_KNOCKDOWN, KAGE_GETUP,
+  SHURIKEN,
 } from './sprites.js';
 
 const IDLE_FRAME_HOLD = 20; // logic frames per idle animation frame (slow)
@@ -31,6 +32,7 @@ const SPRITE_SETS = {
     dash: [KAGE_DASH],
     dashAttack: [KAGE_DASH_ATTACK],
     grab: [KAGE_GRAB],
+    cast: [KAGE_CAST],
     hurt: [KAGE_HURT],
     knockdown: [KAGE_KNOCKDOWN],
     getup: [KAGE_GETUP],
@@ -83,6 +85,12 @@ export class Player extends Entity {
     this.grabbing = null;
     this.grabKneeCount = 0;
     this.grabActionCooldown = 0;
+
+    // Special (§3 Commit 18).
+    this.specialActive = false;
+    this.specialTimer = 0;
+    this.specialCost = 0;
+    this.pendingProjectiles = []; // drained into real Projectile entities by main.js
   }
 
   // Called by Entity.update() only when not frozen (hitstop), hitstunned, or
@@ -93,10 +101,104 @@ export class Player extends Entity {
       this.updateGrabbing();
       return;
     }
+    if (this.specialActive) {
+      this.updateSpecial();
+      return;
+    }
     this.handleAttack();
     this.handleDash();
     this.readMovementInput();
     this.tryStartGrab();
+    this.tryStartSpecial();
+  }
+
+  // Walking-into-range grab and the special share the "free to act" gate,
+  // so this only fires when nothing else claimed the frame first.
+  tryStartSpecial() {
+    if (this.attacking || this.dashing || this.airborne || this.landRecoveryTimer > 0) return;
+    if (!justPressed(this.playerNum, 'special')) return;
+    this.startSpecial();
+  }
+
+  startSpecial() {
+    const cost = this.stats.special.hpCost;
+    this.hp = Math.max(0, this.hp - cost);
+    if (this.hp <= 0) this.alive = false;
+    this.specialCost = cost;
+
+    this.specialActive = true;
+    this.specialTimer = 0;
+    this.attacking = true; // reuses the same movement/facing lock as an attack
+    this.state = 'cast';
+    this.animFrame = 0;
+    this.animTimer = 0;
+    this.invincible = true; // frames 1-8
+    this.hitTargets.clear();
+
+    if (this.stats.special.projectileCount) {
+      this.fireProjectileSpecial();
+    } else if (this.stats.special.travelDistance) {
+      this.attackDamage = this.stats.special.damage;
+      this.attackKnocksDown = false;
+    }
+  }
+
+  fireProjectileSpecial() {
+    const dir = this.facing;
+    const count = this.stats.special.projectileCount;
+    const mid = (count - 1) / 2;
+    for (let i = 0; i < count; i++) {
+      this.pendingProjectiles.push({
+        x: this.x + dir * 10,
+        y: this.h / 2,
+        z: this.z + (i - mid) * SPECIAL.PROJECTILE_SPREAD_Z,
+        vx: dir * SPECIAL.PROJECTILE_SPEED,
+        vz: 0,
+        damage: this.stats.special.damage,
+        sprite: SHURIKEN,
+        owner: this,
+        refundAmount: this.specialCost,
+        lifeFrames: SPECIAL.PROJECTILE_LIFE_FRAMES,
+      });
+    }
+  }
+
+  updateSpecial() {
+    this.specialTimer++;
+    this.invincible = this.specialTimer <= SPECIAL.INVINCIBLE_FRAMES;
+
+    if (this.stats.special.travelDistance) {
+      // Melee-style special (Rikki's Spin-Dash): travels and hits everyone
+      // in its path via the normal attack-hitbox pipeline.
+      this.vx = this.facing * (this.stats.special.travelDistance / SPECIAL.DURATION_FRAMES);
+      this.hitboxActive = true;
+    }
+
+    if (this.specialTimer >= SPECIAL.DURATION_FRAMES) {
+      this.endSpecial();
+    }
+  }
+
+  endSpecial() {
+    this.specialActive = false;
+    this.attacking = false;
+    this.hitboxActive = false;
+    this.invincible = false;
+    this.vx = 0;
+    this.vz = 0;
+    this.state = 'idle';
+
+    // Melee-style specials refund through the shared hitTargets set
+    // (populated by main.js's resolveCombat, same as any other attack).
+    // Projectile-style specials (Kage) refund per-hit in main.js instead,
+    // since each shuriken resolves independently and later than this call.
+    if (this.stats.special.travelDistance && this.hitTargets.size > 0) {
+      this.hp = Math.min(this.maxHp, this.hp + this.specialCost);
+    }
+  }
+
+  currentAttackDamage() {
+    return this.attacking || this.specialActive ? this.attackDamage : 0;
   }
 
   // Called by main.js with the full entity list each frame, before combat
@@ -282,9 +384,8 @@ export class Player extends Entity {
     this.hitTargets.clear();
   }
 
-  currentAttackDamage() {
-    return this.attacking ? this.attackDamage : 0;
-  }
+  // currentAttackDamage() lives earlier in this class, alongside the rest of
+  // the special-move state — it also needs to account for specialActive.
 
   handleAttack() {
     const p = this.playerNum;

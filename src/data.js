@@ -52,6 +52,17 @@ export const SPECIAL_MOVES = {
   DASH_ATTACK_DURATION_FRAMES: 14,
 };
 
+// Specials (§3 Commit 18). HP cost is refunded if the special connects with
+// at least one target (classic SoR rule — rewards good usage, punishes
+// panic-spam). Per-character damage/travel numbers live on CHARACTERS.
+export const SPECIAL = {
+  DURATION_FRAMES: 24,
+  INVINCIBLE_FRAMES: 8, // frames 1-8 are invincible
+  PROJECTILE_SPEED: 4,
+  PROJECTILE_SPREAD_Z: 8, // px between each of the 3 shuriken
+  PROJECTILE_LIFE_FRAMES: 90,
+};
+
 // Grab and throw (§3 Commit 12).
 export const GRAB = {
   RANGE: 18,               // px, how close a walking player must be to grab

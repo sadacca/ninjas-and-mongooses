@@ -127,11 +127,12 @@ function cleanupDead() {
   }
 }
 
-// Drains any projectile specs enemies queued this frame (Spitting Cobra's
-// venom spit) into real Projectile entities (§3 Commit 16).
+// Drains any projectile specs entities queued this frame (Spitting Cobra's
+// venom spit, Kage's shuriken spread) into real Projectile entities
+// (§3 Commits 16 and 18).
 function spawnPendingProjectiles() {
   for (const e of entities) {
-    if (!(e instanceof Enemy) || e.pendingProjectiles.length === 0) continue;
+    if (!e.pendingProjectiles || e.pendingProjectiles.length === 0) continue;
     for (const spec of e.pendingProjectiles) {
       entities.push(new Projectile({ ...spec, owner: e }));
     }
@@ -160,6 +161,11 @@ function resolveProjectiles() {
       if (other instanceof Projectile) continue;
       if (boxesOverlap(getHurtbox(p), getHurtbox(other))) {
         applyHit(other, p, p.damage, { finisher: false });
+        // Projectile-style specials (Kage's shuriken) refund their HP cost
+        // the instant any shuriken connects (§3 Commit 18).
+        if (p.refundAmount && p.owner) {
+          p.owner.hp = Math.min(p.owner.maxHp, p.owner.hp + p.refundAmount);
+        }
         p.destroyed = true;
         break;
       }
