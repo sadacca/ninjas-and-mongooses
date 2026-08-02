@@ -78,7 +78,8 @@ export class Player extends Entity {
     this.hp = stats.health;
     this.maxHp = stats.health;
     this.score = 0; // formalized further in Commit 30
-    this.lives = HUD.START_LIVES; // game-over/continue flow arrives in Commit 27
+    this.lives = HUD.START_LIVES;
+    this._reviveInvincibleTimer = 0; // set by respawn() (§3 Commit 27)
     this.state = 'idle';
     this.animFrame = 0;
     this.animTimer = 0;
@@ -126,7 +127,19 @@ export class Player extends Entity {
 
   // Called by Entity.update() only when not frozen (hitstop), hitstunned, or
   // knocked down — those shared reactions live in entity.js.
+  //
+  // A dead player still reaches here once their death-blow knockdown/getup
+  // finishes (Entity doesn't gate on `alive`) — postPhysics() below either
+  // respawns them immediately (lives remaining) or leaves them here inert
+  // for the rest of the stage attempt (out of lives, §3 Commit 27).
   updateBehavior(dt) {
+    if (!this.alive) {
+      this.vx = 0;
+      this.vz = 0;
+      this.moving = false;
+      this.state = 'knockdown';
+      return;
+    }
     this.frameCounter++;
     if (this.grabbing) {
       this.updateGrabbing();
@@ -427,8 +440,24 @@ export class Player extends Entity {
   }
 
   postPhysics(dt) {
+    // Revive with a life in reserve the instant the death-blow's knockdown
+    // finishes (§3 Commit 27); with none left, they stay knocked down for
+    // main.js's allPlayersOut() check to notice.
+    if (!this.alive && !this.knockedDown && this.lives > 0) this.respawn();
+    if (this._reviveInvincibleTimer > 0) {
+      this._reviveInvincibleTimer--;
+      if (this._reviveInvincibleTimer <= 0) this.invincible = false;
+    }
     if (!this.knockedDown && this.hurtTimer <= 0) this.resolveLanding();
     this.advanceAnimation();
+  }
+
+  respawn() {
+    this.hp = this.maxHp;
+    this.alive = true;
+    this.superMeter = 0;
+    this.invincible = true;
+    this._reviveInvincibleTimer = 60;
   }
 
   // Returns true if the next ground-combo hit can start now (cancel window).

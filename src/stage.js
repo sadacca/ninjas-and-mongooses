@@ -8,17 +8,21 @@
 
 import { CAMERA, FLOOR } from './data.js';
 import { drawSprite } from './gfx.js';
-import { ROOFTOP_TILE, ROOFTOP_TILE_WINDOW, SKY_TILE, FLOOR_TILE } from './sprites.js';
+import { ROOFTOP_TILE, ROOFTOP_TILE_WINDOW, SKY_TILE, FLOOR_TILE, CRATE, BARREL } from './sprites.js';
 
 const TILE_SIZE = 16;
 
 export class Stage {
-  constructor({ width, name, layers = [], waves = [], boss = null }) {
+  constructor({ width, name, layers = [], waves = [], boss = null, breakables = [] }) {
     this.width = width;
     this.name = name;
     this.layers = layers; // [{ speedMult, tileWidth, drawTile(ctx, screenX, tileIndex) }]
     this.waves = waves;   // [{ at, enemies: [typeId, ...], lock }]
     this.boss = boss;     // { typeId, at, name } — triggered after the last wave (§3 Commit 24)
+    // { x, z, dropType, sprite } — spawned fresh every time main.js loads this
+    // stage (§3 Commit 27), so a restart/continue/next-stage never carries a
+    // stale Breakable over from a previous playthrough.
+    this.breakables = breakables;
     this.arenaLocked = false; // true while a wave gate or boss fight holds the camera
     this.lockedCameraX = 0;
   }
@@ -116,5 +120,10 @@ export function buildStage1() {
       { at: 980, enemies: ['constrictor', 'mambaNinja'], lock: false },
     ],
     boss: { typeId: 'fang', at: 1150, name: 'Fang' },
+    breakables: [
+      { x: 160, z: 16, dropType: 'sushi', sprite: CRATE },
+      { x: 400, z: 32, dropType: 'scroll', sprite: BARREL },
+      { x: 750, z: 20, dropType: 'coin', sprite: CRATE },
+    ],
   });
 }
