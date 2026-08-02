@@ -247,3 +247,16 @@ export const CONSTRICTOR_AI = {
   SQUEEZE_DAMAGE_INTERVAL_FRAMES: 60, // one damage tick per second
   SQUEEZE_ESCAPE_MASHES: 8,           // attack presses needed to break free
 };
+
+// Spitting Cobra: keeps range, spits venom (§3 Commit 16).
+export const COBRA_AI = {
+  PROJECTILE_SPEED: 2,
+  Z_ALIGN_SPEED_MULT: 0.5,
+  WINDUP_FRAMES: 10,
+  RECOVER_FRAMES: 20,
+};
+
+// Generic projectile behavior (§1.4, Commit 16).
+export const PROJECTILE = {
+  LIFE_FRAMES: 120,
+};

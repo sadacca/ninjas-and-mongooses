@@ -1,13 +1,12 @@
 // Boot, canvas setup, fixed-timestep game loop.
 
 import { tickInput, getActionState } from './input.js';
-import { depthSort, TrainingDummy } from './entity.js';
-import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL } from './data.js';
+import { depthSort, TrainingDummy, Projectile } from './entity.js';
+import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL, SPAWN } from './data.js';
 import { Player } from './player.js';
 import { Enemy, createEnemy, updateAggressionGovernor } from './enemy.js';
 import { drawSprite, drawSpriteSilhouette } from './gfx.js';
 import { getAttackHitbox, getHurtbox, boxesOverlap, resolveHits, drawBox, applyHit, tickShake, getShakeOffset } from './combat.js';
-import { SPAWN } from './data.js';
 
 // Reach used to project an attacker's hitbox — Players keep it on
 // stats.reach, Enemies keep it directly on the instance.
@@ -49,6 +48,7 @@ for (let i = 0; i < 6; i++) {
 }
 spawnQueue.push({ typeId: 'sidewinder', x: 260, z: 24 });
 spawnQueue.push({ typeId: 'constrictor', x: 280, z: 24 });
+spawnQueue.push({ typeId: 'spittingCobra', x: 300, z: 24 });
 
 // Exposed for local debugging/inspection only; not used by game logic.
 window.__game = { player1, dummy, dummy2, entities, spawnQueue };
@@ -120,6 +120,48 @@ function cleanupDead() {
     const e = entities[i];
     if (e instanceof Enemy && !e.alive && e.deathTimer > DEATH_CLEANUP_FRAMES) {
       entities.splice(i, 1);
+    } else if (e instanceof Projectile && (e.destroyed || e.lifeTimer <= 0)) {
+      entities.splice(i, 1);
+    }
+  }
+}
+
+// Drains any projectile specs enemies queued this frame (Spitting Cobra's
+// venom spit) into real Projectile entities (§3 Commit 16).
+function spawnPendingProjectiles() {
+  for (const e of entities) {
+    if (!(e instanceof Enemy) || e.pendingProjectiles.length === 0) continue;
+    for (const spec of e.pendingProjectiles) {
+      entities.push(new Projectile({ ...spec, owner: e }));
+    }
+    e.pendingProjectiles.length = 0;
+  }
+}
+
+// Projectiles are destroyed by a player's attack hitbox, and otherwise
+// damage whatever they hit (typically the player) before being destroyed.
+function resolveProjectiles() {
+  for (const p of entities) {
+    if (!(p instanceof Projectile) || p.destroyed) continue;
+
+    for (const attacker of entities) {
+      if (attacker === p || attacker === p.owner || !attacker.hitboxActive) continue;
+      const hitbox = getAttackHitbox(attacker, getReach(attacker));
+      if (boxesOverlap(hitbox, getHurtbox(p))) {
+        p.destroyed = true;
+        break;
+      }
+    }
+    if (p.destroyed) continue;
+
+    for (const other of entities) {
+      if (other === p || other === p.owner || !other.alive || other.invincible) continue;
+      if (other instanceof Projectile) continue;
+      if (boxesOverlap(getHurtbox(p), getHurtbox(other))) {
+        applyHit(other, p, p.damage, { finisher: false });
+        p.destroyed = true;
+        break;
+      }
     }
   }
 }
@@ -136,6 +178,8 @@ function update(dt) {
   for (const e of entities) e.update(dt);
   resolveCombat();
   resolveThrownCollisions();
+  spawnPendingProjectiles();
+  resolveProjectiles();
   updateSpawns();
   cleanupDead();
   tickShake();

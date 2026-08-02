@@ -220,6 +220,41 @@ export const CONSTRICTOR_HURT = buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 2
 export const CONSTRICTOR_KNOCKDOWN = buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
 export const CONSTRICTOR_GETUP = buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
+// --- Spitting Cobra (Snake Army) — 16x24, hooded ---------------------------
+
+const COBRA_BODY = { bodyColor: 'p', bodyDark: 'G', skin: 'G', accent: 'c' };
+
+export const COBRA_IDLE = [
+  buildHumanoid({ ...COBRA_BODY, legPhase: 0, armPose: 'idle' }),
+  buildHumanoid({ ...COBRA_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+];
+
+export const COBRA_WALK = [
+  buildHumanoid({ ...COBRA_BODY, legPhase: 1, armPose: 'walk' }),
+  buildHumanoid({ ...COBRA_BODY, legPhase: 2, armPose: 'walk' }),
+  buildHumanoid({ ...COBRA_BODY, legPhase: 3, armPose: 'walk' }),
+  buildHumanoid({ ...COBRA_BODY, legPhase: 2, armPose: 'walk' }),
+];
+
+export const COBRA_WINDUP = buildHumanoid({ ...COBRA_BODY, legPhase: 0, armPose: 'cast' });
+export const COBRA_ATTACK = buildHumanoid({ ...COBRA_BODY, legPhase: 0, armPose: 'cast', crouch: 1 });
+export const COBRA_HURT = buildHumanoid({ ...COBRA_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const COBRA_KNOCKDOWN = buildHumanoid({ ...COBRA_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const COBRA_GETUP = buildHumanoid({ ...COBRA_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+
+// --- Projectiles — 8x8 (§1.4, Commit 16) -----------------------------------
+
+export const VENOM_GLOB = [
+  '........',
+  '..kggk..',
+  '.kgGGgk.',
+  'kgGyyGgk',
+  'kgGyyGgk',
+  '.kgGGgk.',
+  '..kggk..',
+  '........',
+];
+
 // 16x16 test sprite used to validate the pixel-art pipeline (Commit 2).
 export const SHURIKEN_TEST = [
   '................',

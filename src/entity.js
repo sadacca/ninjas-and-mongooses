@@ -183,6 +183,33 @@ export function depthSort(entities) {
   return [...entities].sort((a, b) => a.z - b.z);
 }
 
+// Generic projectile (venom glob, shuriken, ...) — §1.4/§3 Commit 16.
+// Travels in a straight line at constant velocity, is destroyed by a
+// player's attack hitbox, and damages whatever it hits otherwise. `owner`
+// is excluded from its own collision so it can't hit whoever fired it.
+export class Projectile extends Entity {
+  constructor({ x = 0, y = 0, z = 0, vx = 0, vz = 0, w = 8, h = 8, damage = 6, owner = null, sprite = null, lifeFrames = 120 } = {}) {
+    super({ x, y, z, w, h, facing: vx >= 0 ? 1 : -1 });
+    this.vx = vx;
+    this.vz = vz;
+    this.damage = damage;
+    this.owner = owner;
+    this.sprite = sprite;
+    this.lifeTimer = lifeFrames;
+    this.destroyed = false;
+    this.hitTargets = new Set(); // hits at most one target before being destroyed
+  }
+
+  updateBehavior() {
+    this.lifeTimer--;
+    if (this.lifeTimer <= 0) this.destroyed = true;
+  }
+
+  getSprite() {
+    return this.sprite;
+  }
+}
+
 // A stationary target used to verify hit detection and hit-feel in isolation
 // (Commits 9-10's acceptance criteria). Not used once real enemies exist.
 export class TrainingDummy extends Entity {

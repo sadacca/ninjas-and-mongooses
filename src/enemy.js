@@ -4,13 +4,15 @@
 // later commits (15-17) add the rest of the Snake Army on top of this base.
 
 import { Entity } from './entity.js';
-import { ENEMIES, ENEMY_AI, SPAWN, FLOOR, SIDEWINDER_AI, CONSTRICTOR_AI, FEEL } from './data.js';
+import { ENEMIES, ENEMY_AI, SPAWN, FLOOR, SIDEWINDER_AI, CONSTRICTOR_AI, COBRA_AI, PROJECTILE, FEEL } from './data.js';
 import {
   GRUNT_IDLE, GRUNT_WALK, GRUNT_WINDUP, GRUNT_ATTACK, GRUNT_HURT, GRUNT_KNOCKDOWN, GRUNT_GETUP,
   SIDEWINDER_IDLE, SIDEWINDER_WALK, SIDEWINDER_WINDUP, SIDEWINDER_ATTACK, SIDEWINDER_HURT,
   SIDEWINDER_KNOCKDOWN, SIDEWINDER_GETUP,
   CONSTRICTOR_IDLE, CONSTRICTOR_WALK, CONSTRICTOR_WINDUP, CONSTRICTOR_ATTACK, CONSTRICTOR_SQUEEZE,
   CONSTRICTOR_HURT, CONSTRICTOR_KNOCKDOWN, CONSTRICTOR_GETUP,
+  COBRA_IDLE, COBRA_WALK, COBRA_WINDUP, COBRA_ATTACK, COBRA_HURT, COBRA_KNOCKDOWN, COBRA_GETUP,
+  VENOM_GLOB,
 } from './sprites.js';
 
 const IDLE_FRAME_HOLD = 24;
@@ -45,6 +47,15 @@ const SPRITE_SETS = {
     hurt: [CONSTRICTOR_HURT],
     knockdown: [CONSTRICTOR_KNOCKDOWN],
     getup: [CONSTRICTOR_GETUP],
+  },
+  spittingCobra: {
+    idle: COBRA_IDLE,
+    walk: COBRA_WALK,
+    windup: [COBRA_WINDUP],
+    attack: [COBRA_ATTACK],
+    hurt: [COBRA_HURT],
+    knockdown: [COBRA_KNOCKDOWN],
+    getup: [COBRA_GETUP],
   },
 };
 
@@ -85,6 +96,11 @@ export class Enemy extends Entity {
 
     this.animFrame = 0;
     this.animTimer = 0;
+
+    // Ranged attacks queue projectile specs here rather than reaching into
+    // main.js's entity list directly; main.js drains this each frame and
+    // instantiates real Projectile entities (§3 Commit 16).
+    this.pendingProjectiles = [];
   }
 
   currentAttackDamage() {
@@ -393,12 +409,95 @@ export class ConstrictorEnemy extends Enemy {
   }
 }
 
+// --- Spitting Cobra: keeps range, spits venom, retreats if closed on -------
+
+export class SpittingCobraEnemy extends Enemy {
+  constructor(opts = {}) {
+    super('spittingCobra', opts);
+    this.spitTimer = 0;
+  }
+
+  doApproach() {
+    const dx = this.target.x - this.x;
+    const dz = this.target.z - this.z;
+    if (dx !== 0) this.facing = dx > 0 ? 1 : -1;
+
+    const dist = Math.abs(dx);
+    if (dist < this.cfg.minDistance) {
+      this.vx = -Math.sign(dx || 1) * this.speed; // retreat: player closed the distance
+    } else if (dist > this.cfg.maxDistance) {
+      this.vx = Math.sign(dx) * this.speed;
+    } else {
+      this.vx = 0;
+    }
+    this.vz = Math.abs(dz) > 4 ? Math.sign(dz) * this.speed * COBRA_AI.Z_ALIGN_SPEED_MULT : 0;
+    this.state = 'walk';
+
+    this.spitTimer++;
+    if (this.spitTimer >= this.cfg.spitIntervalFrames && dist >= this.cfg.minDistance) {
+      this.vx = 0;
+      this.vz = 0;
+      this.aiState = 'windup';
+      this.aiTimer = 0;
+      this.state = 'windup';
+      this.spitTimer = 0;
+    }
+  }
+
+  doWindup() {
+    this.aiTimer++;
+    this.state = 'windup';
+    if (this.aiTimer >= COBRA_AI.WINDUP_FRAMES) {
+      this.spitVenom();
+      this.aiState = 'attack';
+      this.aiTimer = 0;
+      this.state = 'attack';
+    }
+  }
+
+  doAttack() {
+    this.aiTimer++;
+    this.state = 'attack';
+    if (this.aiTimer >= 8) {
+      this.aiState = 'recover';
+      this.aiTimer = 0;
+      this.state = 'recover';
+    }
+  }
+
+  doRecover() {
+    this.aiTimer++;
+    this.vx = 0;
+    this.vz = 0;
+    this.state = 'recover';
+    if (this.aiTimer >= COBRA_AI.RECOVER_FRAMES) {
+      this.aiState = 'approach';
+      this.aiTimer = 0;
+    }
+  }
+
+  spitVenom() {
+    const dir = this.facing;
+    this.pendingProjectiles.push({
+      x: this.x + dir * (this.w / 2),
+      y: this.y + this.h / 2,
+      z: this.z,
+      vx: dir * COBRA_AI.PROJECTILE_SPEED,
+      vz: 0,
+      damage: this.cfg.spitDamage,
+      sprite: VENOM_GLOB,
+      lifeFrames: PROJECTILE.LIFE_FRAMES,
+    });
+  }
+}
+
 // Picks the right Enemy subclass for a type ID; every spawn should go
 // through this rather than `new Enemy(...)` directly once a type has its
 // own subclass.
 export function createEnemy(typeId, opts = {}) {
   if (typeId === 'sidewinder') return new SidewinderEnemy(opts);
   if (typeId === 'constrictor') return new ConstrictorEnemy(opts);
+  if (typeId === 'spittingCobra') return new SpittingCobraEnemy(opts);
   return new Enemy(typeId, opts);
 }
 
