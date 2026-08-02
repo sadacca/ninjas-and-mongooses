@@ -4,7 +4,7 @@
 // later commits (15-17) add the rest of the Snake Army on top of this base.
 
 import { Entity } from './entity.js';
-import { ENEMIES, ENEMY_AI } from './data.js';
+import { ENEMIES, ENEMY_AI, SPAWN, FLOOR } from './data.js';
 import { GRUNT_IDLE, GRUNT_WALK, GRUNT_WINDUP, GRUNT_ATTACK, GRUNT_HURT, GRUNT_KNOCKDOWN, GRUNT_GETUP } from './sprites.js';
 
 const IDLE_FRAME_HOLD = 24;
@@ -41,6 +41,13 @@ export class Enemy extends Entity {
     this.aiState = 'idle';
     this.aiTimer = 0;
 
+    // Aggression governor (§1.3, Commit 14): assigned by the spawn manager,
+    // used to pick a hold position while waiting for an attack slot so
+    // enemies spread out instead of stacking on the player.
+    this.orbitSlot = opts.orbitSlot ?? 0;
+    this.canAttack = true; // recomputed every frame by updateAggressionGovernor()
+    this.deathTimer = 0;
+
     this.attackDamage = 0;
     this.attackKnocksDown = false;
     this.hitboxActive = false;
@@ -59,6 +66,7 @@ export class Enemy extends Entity {
       this.state = 'dead';
       this.vx = 0;
       this.vz = 0;
+      this.deathTimer++;
       return;
     }
 
@@ -77,6 +85,9 @@ export class Enemy extends Entity {
         break;
       case 'approach':
         this.doApproach();
+        break;
+      case 'circle':
+        this.doCircle();
         break;
       case 'windup':
         this.doWindup();
@@ -108,6 +119,14 @@ export class Enemy extends Entity {
     const inRangeZ = Math.abs(dz) <= ENEMY_AI.ATTACK_RANGE_Z;
 
     if (inRangeX && inRangeZ) {
+      if (!this.canAttack) {
+        // Aggression governor (§1.3): only MAX_ATTACKING enemies may windup
+        // at once. Everyone else holds at a reserved slot instead of
+        // clumping on the player.
+        this.aiState = 'circle';
+        this.state = 'walk';
+        return;
+      }
       this.vx = 0;
       this.vz = 0;
       this.aiState = 'windup';
@@ -118,6 +137,31 @@ export class Enemy extends Entity {
 
     this.vx = inRangeX ? 0 : Math.sign(dx) * this.speed;
     this.vz = inRangeZ ? 0 : Math.sign(dz) * this.speed;
+    this.state = 'walk';
+  }
+
+  // Holds near the target at a per-slot offset so denied enemies spread out
+  // instead of stacking, and re-checks the governor each frame to see if an
+  // attack slot has opened up.
+  doCircle() {
+    if (this.canAttack) {
+      this.aiState = 'approach';
+      return;
+    }
+
+    const zOffset = ENEMY_AI.CIRCLE_Z_OFFSETS[this.orbitSlot % ENEMY_AI.CIRCLE_Z_OFFSETS.length];
+    const desiredZ = Math.max(FLOOR.Z_MIN, Math.min(FLOOR.Z_MAX, this.target.z + zOffset));
+    const side = this.x < this.target.x ? -1 : 1;
+    const desiredXDist = ENEMY_AI.ATTACK_RANGE_X + 14 + this.orbitSlot * ENEMY_AI.CIRCLE_X_PADDING;
+    const desiredX = this.target.x + side * desiredXDist;
+
+    const dx = desiredX - this.x;
+    const dz = desiredZ - this.z;
+    const dTarget = this.target.x - this.x;
+    if (dTarget !== 0) this.facing = dTarget > 0 ? 1 : -1;
+
+    this.vx = Math.abs(dx) < 1 ? 0 : Math.sign(dx) * this.speed;
+    this.vz = Math.abs(dz) < 1 ? 0 : Math.sign(dz) * this.speed;
     this.state = 'walk';
   }
 
@@ -162,6 +206,15 @@ export class Enemy extends Entity {
   }
 
   advanceAnimation() {
+    // See Player.advanceAnimation()'s comment: state can change outside this
+    // class (entity.js's updateHurt()/updateKnockdown()), so reset the frame
+    // index on any state change rather than assuming it's already in range.
+    if (this.state !== this._lastAnimState) {
+      this.animFrame = 0;
+      this.animTimer = 0;
+      this._lastAnimState = this.state;
+    }
+
     this.animTimer++;
     let hold = IDLE_FRAME_HOLD;
     if (this.state === 'walk') hold = WALK_FRAME_HOLD;
@@ -186,5 +239,35 @@ export class Enemy extends Entity {
   getSprite() {
     const frames = this.spriteFrames();
     return frames[Math.min(this.animFrame, frames.length - 1)];
+  }
+}
+
+// Grants at most SPAWN.MAX_ATTACKING enemies permission to be in windup or
+// attack at once, prioritizing whoever is already mid-attack (so a strike
+// never gets cancelled out from under it), then closest-to-target among the
+// rest. Call once per logic frame, before enemies run their own AI.
+export function updateAggressionGovernor(enemies) {
+  const active = enemies.filter((e) => e.alive);
+  const alreadyAttacking = active.filter((e) => e.aiState === 'windup' || e.aiState === 'attack');
+  const waiting = active.filter((e) => e.aiState !== 'windup' && e.aiState !== 'attack');
+
+  for (const e of alreadyAttacking) e.canAttack = true;
+
+  let slotsLeft = SPAWN.MAX_ATTACKING - alreadyAttacking.length;
+
+  // Closest-to-target gets priority for the remaining slot(s).
+  waiting.sort((a, b) => {
+    const da = a.target ? Math.abs(a.x - a.target.x) : Infinity;
+    const db = b.target ? Math.abs(b.x - b.target.x) : Infinity;
+    return da - db;
+  });
+
+  for (const e of waiting) {
+    if (slotsLeft > 0) {
+      e.canAttack = true;
+      slotsLeft--;
+    } else {
+      e.canAttack = false;
+    }
   }
 }

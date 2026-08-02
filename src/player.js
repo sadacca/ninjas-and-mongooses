@@ -446,6 +446,17 @@ export class Player extends Entity {
   }
 
   advanceAnimation() {
+    // entity.js's updateHurt()/updateKnockdown() set `state` directly
+    // (bypassing startAttack()'s own animFrame reset), so a state change
+    // must reset the frame index here too — otherwise animFrame can be left
+    // pointing past the end of a shorter frame array (e.g. hurt has 1 frame,
+    // walk has 4) and getSprite() returns undefined.
+    if (this.state !== this._lastAnimState) {
+      this.animFrame = 0;
+      this.animTimer = 0;
+      this._lastAnimState = this.state;
+    }
+
     this.animTimer++;
     const set = SPRITE_SETS[this.charId];
     let hold = IDLE_FRAME_HOLD;
@@ -463,6 +474,6 @@ export class Player extends Entity {
   getSprite() {
     const set = SPRITE_SETS[this.charId];
     const frames = set[this.state] || set.idle;
-    return frames[this.animFrame];
+    return frames[Math.min(this.animFrame, frames.length - 1)];
   }
 }

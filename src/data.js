@@ -223,4 +223,10 @@ export const ENEMY_AI = {
   ATTACK_GAP_FRAMES: 8,  // gap between hits within a multi-hit combo
   RECOVER_FRAMES: 30,
   REACH: 16,
+
+  // Aggression governor / spawn manager (§1.3, §3 Commit 14). Enemies denied
+  // an attack slot hold at a per-slot offset instead of stacking on the
+  // player. Slot count matches SPAWN.MAX_ACTIVE.
+  CIRCLE_Z_OFFSETS: [-10, 10, -18, 18],
+  CIRCLE_X_PADDING: 10, // extra hold-distance per slot index beyond the first
 };

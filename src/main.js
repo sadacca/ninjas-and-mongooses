@@ -4,9 +4,10 @@ import { tickInput, getActionState } from './input.js';
 import { depthSort, TrainingDummy } from './entity.js';
 import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL } from './data.js';
 import { Player } from './player.js';
-import { Enemy } from './enemy.js';
+import { Enemy, updateAggressionGovernor } from './enemy.js';
 import { drawSprite, drawSpriteSilhouette } from './gfx.js';
 import { getAttackHitbox, getHurtbox, boxesOverlap, resolveHits, drawBox, applyHit, tickShake, getShakeOffset } from './combat.js';
+import { SPAWN } from './data.js';
 
 // Reach used to project an attacker's hitbox — Players keep it on
 // stats.reach, Enemies keep it directly on the instance.
@@ -36,11 +37,18 @@ const dummy = new TrainingDummy({ x: 135, z: 24 });
 // (Commit 12's "thrown enemies deal 10 dmg to any other enemy they collide
 // with").
 const dummy2 = new TrainingDummy({ x: 90, z: 24 });
-const grunt = new Enemy('viperGrunt', { x: 220, z: 30, facing: -1 });
-const entities = [player1, dummy, dummy2, grunt];
+const entities = [player1, dummy, dummy2];
+
+// Six queued grunts (§3 Commit 14 acceptance: "six queued grunts never
+// overwhelm the player unfairly"). The spawn manager below releases them
+// as slots free up, at most SPAWN.MAX_ACTIVE on screen at once.
+const spawnQueue = [];
+for (let i = 0; i < 6; i++) {
+  spawnQueue.push({ typeId: 'viperGrunt', x: 240 + i * 26, z: 8 + ((i * 11) % 40) });
+}
 
 // Exposed for local debugging/inspection only; not used by game logic.
-window.__game = { player1, dummy, dummy2, grunt, entities };
+window.__game = { player1, dummy, dummy2, entities, spawnQueue };
 
 let debugBoxes = false;
 window.addEventListener('keydown', (e) => {
@@ -79,6 +87,40 @@ function resolveThrownCollisions() {
   }
 }
 
+function activeEnemyCount() {
+  let n = 0;
+  for (const e of entities) if (e instanceof Enemy && e.alive) n++;
+  return n;
+}
+
+function nextFreeOrbitSlot() {
+  const used = new Set();
+  for (const e of entities) if (e instanceof Enemy && e.alive) used.add(e.orbitSlot);
+  for (let i = 0; i < SPAWN.MAX_ACTIVE; i++) if (!used.has(i)) return i;
+  return 0;
+}
+
+// Releases queued enemies as active slots free up (§1.3, Commit 14): never
+// more than SPAWN.MAX_ACTIVE on screen, and never two enemies sharing a slot.
+function updateSpawns() {
+  while (spawnQueue.length > 0 && activeEnemyCount() < SPAWN.MAX_ACTIVE) {
+    const cfg = spawnQueue.shift();
+    const orbitSlot = nextFreeOrbitSlot();
+    entities.push(new Enemy(cfg.typeId, { x: cfg.x, z: cfg.z, facing: -1, orbitSlot }));
+  }
+}
+
+const DEATH_CLEANUP_FRAMES = 90;
+
+function cleanupDead() {
+  for (let i = entities.length - 1; i >= 0; i--) {
+    const e = entities[i];
+    if (e instanceof Enemy && !e.alive && e.deathTimer > DEATH_CLEANUP_FRAMES) {
+      entities.splice(i, 1);
+    }
+  }
+}
+
 function update(dt) {
   // tickInput() ages the buffer and clears justPressed()'s one-frame flag;
   // it must run after entities have had a chance to read this frame's
@@ -87,9 +129,12 @@ function update(dt) {
     if (e instanceof Player) e.setGrabCandidates(entities);
     if (e instanceof Enemy) e.target = player1; // nearest-player targeting arrives with co-op (Commit 20)
   }
+  updateAggressionGovernor(entities.filter((e) => e instanceof Enemy));
   for (const e of entities) e.update(dt);
   resolveCombat();
   resolveThrownCollisions();
+  updateSpawns();
+  cleanupDead();
   tickShake();
   tickInput();
 }
@@ -150,7 +195,9 @@ function render() {
   ctx.fillStyle = '#f0c090';
   ctx.fillText(`Dummy1 HP: ${dummy.hp} (hits: ${dummy.hitCount})`, 4, 40);
   ctx.fillText(`Dummy2 HP: ${dummy2.hp} (hits: ${dummy2.hitCount})`, 4, 50);
-  ctx.fillText(`Grunt HP: ${grunt.hp}/${grunt.maxHp} state: ${grunt.aiState}`, 4, 60);
+  const enemies = entities.filter((e) => e instanceof Enemy);
+  const attacking = enemies.filter((e) => e.aiState === 'windup' || e.aiState === 'attack').length;
+  ctx.fillText(`Enemies active: ${enemies.length} attacking: ${attacking} queued: ${spawnQueue.length}`, 4, 60);
 
   renderInputDebug();
   ctx.restore();
