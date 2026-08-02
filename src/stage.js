@@ -1,19 +1,24 @@
 // Stage data, camera, and parallax scrolling (§3 Commits 21-22, 28).
 //
-// A Stage is just a width (world px) plus a list of parallax layers, each
-// a repeating strip of tiles drawn at a fraction of the camera's speed —
-// slower for layers meant to read as "further away". The floor itself
-// isn't a layer here: entities already draw at speedMult 1 (full camera
-// speed) via Entity.screenPos(), so the floor "layer" is implicit.
+// A Stage is a width (world px), a list of parallax layers (each a
+// repeating strip of 16x16 tiles drawn at a fraction of camera speed), and
+// a list of enemy waves gating progress through the stage. The floor
+// itself scrolls at full camera speed (§1's screenX = x - camera.x) via
+// Entity.screenPos(), same as every entity.
 
 import { CAMERA, FLOOR } from './data.js';
+import { drawSprite } from './gfx.js';
+import { ROOFTOP_TILE, ROOFTOP_TILE_WINDOW, SKY_TILE, FLOOR_TILE } from './sprites.js';
+
+const TILE_SIZE = 16;
 
 export class Stage {
-  constructor({ width, name, layers = [] }) {
+  constructor({ width, name, layers = [], waves = [] }) {
     this.width = width;
     this.name = name;
     this.layers = layers; // [{ speedMult, tileWidth, drawTile(ctx, screenX, tileIndex) }]
-    this.arenaLocked = false; // true while a wave gate holds the camera (Commit 22)
+    this.waves = waves;   // [{ at, enemies: [typeId, ...], lock }]
+    this.arenaLocked = false; // true while a wave gate holds the camera
     this.lockedCameraX = 0;
   }
 }
@@ -63,33 +68,51 @@ export function drawStage(ctx, stage, cameraX, screenW, screenH) {
   }
 }
 
-// A simple placeholder "Moonlit Rooftops" backdrop used until Commit 22
-// builds the real tile-based stage — proves the parallax math reads as
-// depth even with flat silhouettes.
-export function buildPlaceholderStage(width = 800) {
+// --- Stage 1: Moonlit Rooftops (§3 Commit 22) -------------------------------
+// 3 scrolling segments separated by 2 locked arena fights, per the design
+// doc's stage pattern: `{ at: worldX, enemies: [...], lock: bool }`.
+
+export function buildStage1() {
   return new Stage({
-    width,
-    name: 'Moonlit Rooftops (placeholder)',
+    width: 1200,
+    name: 'Moonlit Rooftops',
     layers: [
+      // Far sky: stars, barely moves (0.25x camera speed).
       {
         speedMult: CAMERA.FAR_LAYER_SPEED,
-        tileWidth: 64,
+        tileWidth: TILE_SIZE * 4,
         drawTile(ctx, screenX) {
-          ctx.fillStyle = '#1a1a3a';
-          ctx.fillRect(screenX, 20, 40, FLOOR.TOP - 20);
-          ctx.fillStyle = '#f8d848';
-          ctx.fillRect(screenX + 10, 30, 3, 3); // lit window
-          ctx.fillRect(screenX + 22, 45, 3, 3);
+          drawSprite(ctx, SKY_TILE, screenX, 4);
+          drawSprite(ctx, SKY_TILE, screenX + TILE_SIZE * 2, 24);
         },
       },
+      // Mid rooftops: the skyline silhouette (0.5x camera speed).
       {
         speedMult: CAMERA.MID_LAYER_SPEED,
-        tileWidth: 48,
-        drawTile(ctx, screenX) {
-          ctx.fillStyle = '#26264a';
-          ctx.fillRect(screenX, 60, 32, FLOOR.TOP - 60);
+        tileWidth: TILE_SIZE * 3,
+        drawTile(ctx, screenX, i) {
+          const top = FLOOR.TOP - TILE_SIZE * 3;
+          for (let row = 0; row < 3; row++) {
+            const tile = row === 1 && i % 3 === 0 ? ROOFTOP_TILE_WINDOW : ROOFTOP_TILE;
+            drawSprite(ctx, tile, screenX, top + row * TILE_SIZE);
+          }
         },
       },
+      // Floor: full camera speed, tiled rooftop surface the fight happens on.
+      {
+        speedMult: CAMERA.FLOOR_LAYER_SPEED,
+        tileWidth: TILE_SIZE,
+        drawTile(ctx, screenX) {
+          for (let row = 0; row < 4; row++) {
+            drawSprite(ctx, FLOOR_TILE, screenX, FLOOR.TOP + row * TILE_SIZE);
+          }
+        },
+      },
+    ],
+    waves: [
+      { at: 220, enemies: ['viperGrunt', 'viperGrunt'], lock: true },
+      { at: 600, enemies: ['viperGrunt', 'sidewinder', 'spittingCobra'], lock: true },
+      { at: 980, enemies: ['constrictor', 'mambaNinja'], lock: false },
     ],
   });
 }

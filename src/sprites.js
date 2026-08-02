@@ -322,6 +322,84 @@ export const VENOM_GLOB = [
   '........',
 ];
 
+// --- Stage 1: Moonlit Rooftops tiles — 16x16 (§3 Commit 22) ----------------
+
+export const ROOFTOP_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+];
+
+export const ROOFTOP_TILE_WINDOW = [
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'dldld..dldldldld',
+  'dld..yy..dldldld',
+  'dld.yyyy.dldldld',
+  'dld.yyyy.dldldld',
+  'dld..yy..dldldld',
+  'dldld..dldldldld',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+];
+
+export const SKY_TILE = [
+  '................',
+  '................',
+  '................',
+  '.......w........',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '.....w..........',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+export const FLOOR_TILE = [
+  'llllllllllllllll',
+  'l..............l',
+  'l.dddddddddddd.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l..............l',
+  'llllllllllllllll',
+];
+
 // 16x16 test sprite used to validate the pixel-art pipeline (Commit 2).
 export const SHURIKEN_TEST = [
   '................',

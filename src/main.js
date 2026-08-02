@@ -11,7 +11,7 @@ import {
   tickShake, getShakeOffset, tickFlash, getFlashAlpha,
 } from './combat.js';
 import { SUPER } from './data.js';
-import { buildPlaceholderStage, updateCamera, drawStage } from './stage.js';
+import { buildStage1, updateCamera, drawStage, lockCamera, unlockCamera } from './stage.js';
 
 // Reach used to project an attacker's hitbox — Players keep it on
 // stats.reach, Enemies keep it directly on the instance.
@@ -20,7 +20,7 @@ function getReach(entity) {
 }
 
 const camera = { x: 0 };
-const stage = buildPlaceholderStage(800);
+const stage = buildStage1();
 
 const canvas = document.getElementById('game');
 canvas.width = SCREEN.W;
@@ -45,21 +45,17 @@ const dummy = new TrainingDummy({ x: 135, z: 24 });
 const dummy2 = new TrainingDummy({ x: 90, z: 24 });
 const entities = [player1, dummy, dummy2];
 
-// Queued Snake Army wave (§3 Commit 14 acceptance: "six queued grunts never
-// overwhelm the player unfairly"; Commit 15 adds Sidewinder and Constrictor
-// to the mix). The spawn manager below releases them as slots free up, at
-// most SPAWN.MAX_ACTIVE on screen at once.
+// Enemies queued to spawn; the spawn manager below releases them as active
+// slots free up (never more than SPAWN.MAX_ACTIVE on screen at once, §1.3).
+// The wave director (below) fills this from stage.waves as the leading
+// player crosses each wave's trigger point.
 const spawnQueue = [];
-for (let i = 0; i < 6; i++) {
-  spawnQueue.push({ typeId: 'viperGrunt', x: 240 + i * 26, z: 8 + ((i * 11) % 40) });
-}
-spawnQueue.push({ typeId: 'sidewinder', x: 260, z: 24 });
-spawnQueue.push({ typeId: 'constrictor', x: 280, z: 24 });
-spawnQueue.push({ typeId: 'spittingCobra', x: 300, z: 24 });
-spawnQueue.push({ typeId: 'mambaNinja', x: 320, z: 24 });
 
 // Exposed for local debugging/inspection only; not used by game logic.
-window.__game = { player1, get player2() { return player2; }, dummy, dummy2, entities, spawnQueue, camera, stage };
+window.__game = {
+  player1, get player2() { return player2; }, dummy, dummy2, entities, spawnQueue, camera, stage,
+  get waveIndex() { return waveIndex; },
+};
 
 let debugBoxes = false;
 window.addEventListener('keydown', (e) => {
@@ -127,11 +123,61 @@ function nextFreeOrbitSlot() {
 
 // Releases queued enemies as active slots free up (§1.3, Commit 14): never
 // more than SPAWN.MAX_ACTIVE on screen, and never two enemies sharing a slot.
+// Enemies enter just past the right edge of the camera and spread across
+// the floor's z band so they don't stack on arrival.
+let spawnCounter = 0;
 function updateSpawns() {
   while (spawnQueue.length > 0 && activeEnemyCount() < SPAWN.MAX_ACTIVE) {
-    const cfg = spawnQueue.shift();
+    const typeId = spawnQueue.shift();
     const orbitSlot = nextFreeOrbitSlot();
-    entities.push(createEnemy(cfg.typeId, { x: cfg.x, z: cfg.z, facing: -1, orbitSlot }));
+    spawnCounter++;
+    const x = camera.x + SCREEN.W + 16 + (spawnCounter % 3) * 20;
+    const z = 6 + ((spawnCounter * 13) % 40);
+    entities.push(createEnemy(typeId, { x, z, facing: -1, orbitSlot }));
+  }
+}
+
+// Wave director (§3 Commit 22): as the leading player crosses each wave's
+// trigger point, its enemies enter the fight. A locked wave holds the
+// camera until every enemy it spawned is dead — since the arena is sealed
+// off anyway, its enemies spawn immediately rather than drip-feeding
+// through the MAX_ACTIVE spawn manager (which is for ambient encounters).
+let waveIndex = 0;
+let lockedWaveEnemies = [];
+
+function updateWaveDirector() {
+  if (stage.arenaLocked) {
+    if (lockedWaveEnemies.every((e) => !e.alive)) {
+      unlockCamera(stage);
+      lockedWaveEnemies = [];
+    }
+    return;
+  }
+
+  if (waveIndex >= stage.waves.length) return;
+  const wave = stage.waves[waveIndex];
+  const alive = [player1, player2].filter((p) => p && p.alive);
+  if (alive.length === 0) return;
+  const leadX = Math.max(...alive.map((p) => p.x));
+  if (leadX < wave.at) return;
+
+  waveIndex++;
+
+  if (wave.lock) {
+    lockCamera(stage, camera);
+    lockedWaveEnemies = wave.enemies.map((typeId, i) => {
+      const orbitSlot = nextFreeOrbitSlot();
+      const e = createEnemy(typeId, {
+        x: camera.x + SCREEN.W - 20 - i * 20,
+        z: 6 + ((i * 13) % 40),
+        facing: -1,
+        orbitSlot,
+      });
+      entities.push(e);
+      return e;
+    });
+  } else {
+    spawnQueue.push(...wave.enemies);
   }
 }
 
@@ -246,6 +292,7 @@ function update(dt) {
   spawnPendingProjectiles();
   resolveProjectiles();
   resolveSuperEffects();
+  updateWaveDirector();
   updateSpawns();
   cleanupDead();
   updateCamera(camera, stage, [player1, player2], SCREEN.W);
@@ -317,6 +364,8 @@ function render() {
   ctx.fillText(`Enemies active: ${enemies.length} attacking: ${attacking} queued: ${spawnQueue.length}`, 4, 60);
   ctx.fillStyle = '#f8d848';
   ctx.fillText(`Super: ${Math.round(player1.superMeter)}%`, 4, 70);
+  ctx.fillStyle = stage.arenaLocked ? '#d03030' : '#4ca832';
+  ctx.fillText(`Wave ${waveIndex}/${stage.waves.length} locked:${stage.arenaLocked}`, 4, 80);
 
   renderInputDebug();
 
