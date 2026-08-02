@@ -208,6 +208,30 @@ export const ENEMIES = {
   },
 };
 
+// --- Bosses (§1.6, §3 Commit 24) --------------------------------------------
+
+export const BOSSES = {
+  fang: {
+    id: 'fang',
+    name: 'Fang',
+    hp: 180,
+    speed: 0.9,
+    damagePerHit: 8, // fallback contact damage; charge/pound have their own below
+    points: 2000,
+    chargeDamage: 18,
+    chargeSpeedMult: 5,
+    chargeTelegraphFrames: 16,
+    groundPoundDamage: 25,
+    groundPoundTelegraphFrames: 20, // unblockable, always telegraphed (§2.8)
+    summonHpFraction: 0.5,          // summons at 50% HP, once
+    summonCount: 2,
+    summonType: 'viperGrunt',
+    summonHpFraction2: 0.5,         // summoned grunts spawn at 50% HP
+  },
+};
+
+export const BOSS_ENTRANCE_FRAMES = 90; // camera-locked pause before the fight starts
+
 // --- Spawn / aggression governor (§1.3) ------------------------------------
 
 export const SPAWN = {

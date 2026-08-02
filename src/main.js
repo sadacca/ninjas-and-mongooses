@@ -64,6 +64,7 @@ const spawnQueue = [];
 window.__game = {
   player1, get player2() { return player2; }, dummy, dummy2, entities, spawnQueue, camera, stage,
   get waveIndex() { return waveIndex; },
+  get currentBoss() { return currentBoss; },
 };
 
 let debugBoxes = false;
@@ -185,9 +186,18 @@ function updateSpawns() {
 // through the MAX_ACTIVE spawn manager (which is for ambient encounters).
 let waveIndex = 0;
 let lockedWaveEnemies = [];
+let currentBoss = null; // set once Fang spawns; drives the boss HUD (§3 Commit 24)
+let bossTriggered = false;
 
 function updateWaveDirector() {
   if (stage.arenaLocked) {
+    if (currentBoss) {
+      if (!currentBoss.alive) {
+        unlockCamera(stage);
+        currentBoss = null;
+      }
+      return;
+    }
     if (lockedWaveEnemies.every((e) => !e.alive)) {
       unlockCamera(stage);
       lockedWaveEnemies = [];
@@ -195,11 +205,27 @@ function updateWaveDirector() {
     return;
   }
 
-  if (waveIndex >= stage.waves.length) return;
-  const wave = stage.waves[waveIndex];
   const alive = [player1, player2].filter((p) => p && p.alive);
   if (alive.length === 0) return;
   const leadX = Math.max(...alive.map((p) => p.x));
+
+  if (waveIndex >= stage.waves.length) {
+    // All regular waves cleared: the boss trigger is next (§3 Commit 24).
+    if (stage.boss && !bossTriggered && leadX >= stage.boss.at) {
+      bossTriggered = true;
+      lockCamera(stage, camera);
+      currentBoss = createEnemy(stage.boss.typeId, {
+        x: camera.x + SCREEN.W - 40,
+        z: 24,
+        facing: -1,
+        orbitSlot: nextFreeOrbitSlot(),
+      });
+      entities.push(currentBoss);
+    }
+    return;
+  }
+
+  const wave = stage.waves[waveIndex];
   if (leadX < wave.at) return;
 
   waveIndex++;
@@ -249,6 +275,25 @@ function spawnPendingProjectiles() {
       entities.push(new Projectile({ ...spec, owner: e }));
     }
     e.pendingProjectiles.length = 0;
+  }
+}
+
+// Drains a boss's queued summons (Fang's 2 grunts at 50% HP) into real
+// Enemy instances (§3 Commit 24).
+function spawnPendingSummons() {
+  for (const e of entities) {
+    if (!e.pendingSummons || e.pendingSummons.length === 0) continue;
+    for (const spec of e.pendingSummons) {
+      const orbitSlot = nextFreeOrbitSlot();
+      entities.push(createEnemy(spec.typeId, {
+        x: e.x + (Math.random() < 0.5 ? -30 : 30),
+        z: 6 + Math.floor(Math.random() * 36),
+        facing: -1,
+        orbitSlot,
+        hpFraction: spec.hpFraction,
+      }));
+    }
+    e.pendingSummons.length = 0;
   }
 }
 
@@ -337,6 +382,7 @@ function update(dt) {
   resolveBreakableDrops();
   resolvePickups();
   spawnPendingProjectiles();
+  spawnPendingSummons();
   resolveProjectiles();
   resolveSuperEffects();
   updateWaveDirector();
@@ -357,6 +403,36 @@ function renderInputDebug() {
     const active = ACTIONS_ORDER.filter((a) => state[a]);
     ctx.fillStyle = player === 1 ? '#68c8f0' : '#f08030';
     ctx.fillText(`P${player}: ${active.join(',')}`, 4, 20 + player * 10);
+  }
+}
+
+// Boss health bar + name plate at the top of the screen, with an entrance
+// pause while the boss is still in its 'entrance' state (§3 Commit 24).
+function drawBossHealthBar(boss) {
+  const barX = 40;
+  const barY = 2;
+  const barW = SCREEN.W - 80;
+  const barH = 8;
+
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
+  ctx.fillStyle = '#3a0a0a';
+  ctx.fillRect(barX, barY, barW, barH);
+  const pct = Math.max(0, boss.hp / boss.maxHp);
+  ctx.fillStyle = '#d03030';
+  ctx.fillRect(barX, barY, barW * pct, barH);
+
+  ctx.font = '8px monospace';
+  ctx.fillStyle = '#f4f4f4';
+  ctx.textAlign = 'center';
+  ctx.fillText(boss.name.toUpperCase(), SCREEN.W / 2, barY + barH + 9);
+  ctx.textAlign = 'left';
+
+  if (boss.aiState === 'entrance') {
+    ctx.fillStyle = '#f8d848';
+    ctx.textAlign = 'center';
+    ctx.fillText('WARNING', SCREEN.W / 2, FLOOR.TOP / 2);
+    ctx.textAlign = 'left';
   }
 }
 
@@ -400,9 +476,11 @@ function render() {
     }
   }
 
+  if (currentBoss) drawBossHealthBar(currentBoss);
+
   ctx.font = '8px monospace';
   ctx.fillStyle = '#00ff00';
-  ctx.fillText(`FPS: ${fpsDisplay}`, 4, 10);
+  ctx.fillText(`FPS: ${fpsDisplay}`, 4, currentBoss ? 24 : 10);
   ctx.fillStyle = '#f0c090';
   ctx.fillText(`Dummy1 HP: ${dummy.hp} (hits: ${dummy.hitCount})`, 4, 40);
   ctx.fillText(`Dummy2 HP: ${dummy2.hp} (hits: ${dummy2.hitCount})`, 4, 50);

@@ -13,12 +13,13 @@ import { ROOFTOP_TILE, ROOFTOP_TILE_WINDOW, SKY_TILE, FLOOR_TILE } from './sprit
 const TILE_SIZE = 16;
 
 export class Stage {
-  constructor({ width, name, layers = [], waves = [] }) {
+  constructor({ width, name, layers = [], waves = [], boss = null }) {
     this.width = width;
     this.name = name;
     this.layers = layers; // [{ speedMult, tileWidth, drawTile(ctx, screenX, tileIndex) }]
     this.waves = waves;   // [{ at, enemies: [typeId, ...], lock }]
-    this.arenaLocked = false; // true while a wave gate holds the camera
+    this.boss = boss;     // { typeId, at, name } — triggered after the last wave (§3 Commit 24)
+    this.arenaLocked = false; // true while a wave gate or boss fight holds the camera
     this.lockedCameraX = 0;
   }
 }
@@ -114,5 +115,6 @@ export function buildStage1() {
       { at: 600, enemies: ['viperGrunt', 'sidewinder', 'spittingCobra'], lock: true },
       { at: 980, enemies: ['constrictor', 'mambaNinja'], lock: false },
     ],
+    boss: { typeId: 'fang', at: 1150, name: 'Fang' },
   });
 }

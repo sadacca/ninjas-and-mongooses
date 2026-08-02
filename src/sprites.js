@@ -47,6 +47,18 @@ function toStrings(grid) {
   return grid.map((row) => row.map((c) => c || '.').join(''));
 }
 
+// Scales a string-array sprite up by integer factors — used to build boss
+// sprites (32x48, roughly the §1.4 "bosses 32x40" size class) from the same
+// humanoid frames without hand-authoring a whole new proportion system.
+function scaleSprite(rows, sx, sy) {
+  const out = [];
+  for (const row of rows) {
+    const wideRow = [...row].map((ch) => ch.repeat(sx)).join('');
+    for (let i = 0; i < sy; i++) out.push(wideRow);
+  }
+  return out;
+}
+
 // --- Humanoid builder (16x24) ----------------------------------------------
 // legPhase: 0 = together/idle, 1 = left-forward, 2 = together, 3 = right-forward
 // armPose: 'idle' | 'walk' | 'attack1' | 'attack2' | 'attack3' | 'block' | 'grab' | 'cast'
@@ -399,6 +411,27 @@ export const FLOOR_TILE = [
   'l..............l',
   'llllllllllllllll',
 ];
+
+// --- Fang (Stage 1 boss, Constrictor variant) — 32x48 (§3 Commit 24) -------
+
+const FANG_BODY = { bodyColor: 'd', bodyDark: 'G', skin: 'G', accent: 'r' };
+
+export const FANG_IDLE = [
+  scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 0, armPose: 'idle' }), 2, 2),
+  scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }), 2, 2),
+];
+export const FANG_WALK = [
+  scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 1, armPose: 'walk' }), 2, 2),
+  scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 2, armPose: 'walk' }), 2, 2),
+  scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 3, armPose: 'walk' }), 2, 2),
+  scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 2, armPose: 'walk' }), 2, 2),
+];
+export const FANG_TELEGRAPH = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 0, armPose: 'block' }), 2, 2);
+export const FANG_CHARGE = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 1, armPose: 'attack3' }), 2, 2);
+export const FANG_GROUNDPOUND = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 0, armPose: 'attack3', crouch: 2 }), 2, 2);
+export const FANG_HURT = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 2, armPose: 'block', crouch: 1 }), 2, 2);
+export const FANG_KNOCKDOWN = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 0, armPose: 'idle', crouch: 3 }), 2, 2);
+export const FANG_GETUP = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 2, armPose: 'idle', crouch: 2 }), 2, 2);
 
 // --- Breakables and pickups (§3 Commit 23) ----------------------------------
 

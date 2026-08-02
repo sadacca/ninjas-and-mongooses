@@ -4,7 +4,10 @@
 // later commits (15-17) add the rest of the Snake Army on top of this base.
 
 import { Entity } from './entity.js';
-import { ENEMIES, ENEMY_AI, SPAWN, FLOOR, SIDEWINDER_AI, CONSTRICTOR_AI, COBRA_AI, MAMBA_AI, PROJECTILE, FEEL } from './data.js';
+import {
+  ENEMIES, ENEMY_AI, SPAWN, FLOOR, SIDEWINDER_AI, CONSTRICTOR_AI, COBRA_AI, MAMBA_AI, PROJECTILE, FEEL,
+  BOSSES, BOSS_ENTRANCE_FRAMES,
+} from './data.js';
 import {
   GRUNT_IDLE, GRUNT_WALK, GRUNT_WINDUP, GRUNT_ATTACK, GRUNT_HURT, GRUNT_KNOCKDOWN, GRUNT_GETUP,
   SIDEWINDER_IDLE, SIDEWINDER_WALK, SIDEWINDER_WINDUP, SIDEWINDER_ATTACK, SIDEWINDER_HURT,
@@ -13,6 +16,7 @@ import {
   CONSTRICTOR_HURT, CONSTRICTOR_KNOCKDOWN, CONSTRICTOR_GETUP,
   COBRA_IDLE, COBRA_WALK, COBRA_WINDUP, COBRA_ATTACK, COBRA_HURT, COBRA_KNOCKDOWN, COBRA_GETUP,
   MAMBA_IDLE, MAMBA_WALK, MAMBA_WINDUP, MAMBA_ATTACK, MAMBA_BLOCK, MAMBA_HURT, MAMBA_KNOCKDOWN, MAMBA_GETUP,
+  FANG_IDLE, FANG_WALK, FANG_TELEGRAPH, FANG_CHARGE, FANG_GROUNDPOUND, FANG_HURT, FANG_KNOCKDOWN, FANG_GETUP,
   VENOM_GLOB,
 } from './sprites.js';
 
@@ -68,6 +72,16 @@ const SPRITE_SETS = {
     knockdown: [MAMBA_KNOCKDOWN],
     getup: [MAMBA_GETUP],
   },
+  fang: {
+    idle: FANG_IDLE,
+    walk: FANG_WALK,
+    telegraph: [FANG_TELEGRAPH],
+    charge: [FANG_CHARGE],
+    groundpound: [FANG_GROUNDPOUND],
+    hurt: [FANG_HURT],
+    knockdown: [FANG_KNOCKDOWN],
+    getup: [FANG_GETUP],
+  },
 };
 
 function capitalize(s) {
@@ -76,12 +90,14 @@ function capitalize(s) {
 
 export class Enemy extends Entity {
   constructor(typeId, opts = {}) {
-    const cfg = ENEMIES[typeId];
-    super({ x: opts.x ?? 0, z: opts.z ?? 24, w: 16, h: 24, facing: opts.facing ?? -1 });
+    // Bosses pass their own cfg (from BOSSES, not ENEMIES) and size (§3 Commit 24).
+    const cfg = opts.cfg ?? ENEMIES[typeId];
+    super({ x: opts.x ?? 0, z: opts.z ?? 24, w: opts.w ?? 16, h: opts.h ?? 24, facing: opts.facing ?? -1 });
     this.typeId = typeId;
     this.cfg = cfg;
-    this.hp = cfg.hp;
-    this.maxHp = cfg.hp;
+    // Summoned enemies (Fang's grunts) can spawn at a fraction of full HP.
+    this.hp = Math.round(cfg.hp * (opts.hpFraction ?? 1));
+    this.maxHp = this.hp;
     this.speed = cfg.speed;
     this.damagePerHit = cfg.damagePerHit ?? 4;
     this.comboHits = cfg.comboHits ?? 1;
@@ -554,6 +570,134 @@ export class MambaNinjaEnemy extends Enemy {
   }
 }
 
+// --- Fang: Stage 1 boss, a Constrictor variant (§1.6, §3 Commit 24) --------
+// entrance -> approach -> telegraph -> (charge | groundpound) -> recover,
+// plus a one-time summon of 2 grunts at 50% HP.
+
+export class FangBoss extends Enemy {
+  constructor(opts = {}) {
+    super('fang', { ...opts, cfg: BOSSES.fang, w: 32, h: 48 });
+    this.isBoss = true;
+    this.name = BOSSES.fang.name;
+    this.aiState = 'entrance';
+    this.aiTimer = 0;
+    this.summoned = false;
+    this.pendingSummons = []; // drained by main.js into real Enemy instances
+    this.chosenMove = null;
+  }
+
+  updateBehavior(dt) {
+    if (!this.alive) {
+      this.state = 'dead';
+      this.vx = 0;
+      this.vz = 0;
+      this.deathTimer++;
+      return;
+    }
+
+    if (this.aiState === 'entrance') {
+      this.aiTimer++;
+      this.vx = 0;
+      this.vz = 0;
+      this.state = 'idle';
+      if (this.aiTimer >= BOSS_ENTRANCE_FRAMES) {
+        this.aiState = 'approach';
+        this.aiTimer = 0;
+      }
+      return;
+    }
+
+    if (!this.summoned && this.hp <= this.maxHp * BOSSES.fang.summonHpFraction) {
+      this.summoned = true;
+      for (let i = 0; i < BOSSES.fang.summonCount; i++) {
+        this.pendingSummons.push({ typeId: BOSSES.fang.summonType, hpFraction: BOSSES.fang.summonHpFraction2 });
+      }
+    }
+
+    if (!this.target || !this.target.alive) {
+      this.vx = 0;
+      this.vz = 0;
+      this.state = 'idle';
+      return;
+    }
+
+    const handler = this[`do${capitalize(this.aiState)}`];
+    if (handler) handler.call(this);
+    else this.aiState = 'approach';
+  }
+
+  doApproach() {
+    const dx = this.target.x - this.x;
+    const dz = this.target.z - this.z;
+    if (dx !== 0) this.facing = dx > 0 ? 1 : -1;
+
+    const inRangeX = Math.abs(dx) <= ENEMY_AI.ATTACK_RANGE_X + 10; // bigger boss, bigger reach
+    const inRangeZ = Math.abs(dz) <= ENEMY_AI.ATTACK_RANGE_Z;
+    if (inRangeX && inRangeZ) {
+      this.vx = 0;
+      this.vz = 0;
+      this.chosenMove = Math.random() < 0.5 ? 'charge' : 'groundpound';
+      this.aiState = 'telegraph';
+      this.aiTimer = 0;
+      this.state = 'telegraph';
+      return;
+    }
+    this.vx = inRangeX ? 0 : Math.sign(dx) * this.speed;
+    this.vz = inRangeZ ? 0 : Math.sign(dz) * this.speed;
+    this.state = 'walk';
+  }
+
+  doTelegraph() {
+    this.aiTimer++;
+    this.state = 'telegraph';
+    const frames = this.chosenMove === 'charge'
+      ? BOSSES.fang.chargeTelegraphFrames
+      : BOSSES.fang.groundPoundTelegraphFrames;
+    if (this.aiTimer >= frames) {
+      this.aiState = this.chosenMove;
+      this.aiTimer = 0;
+      this.hitTargets.clear();
+      this.state = this.chosenMove;
+    }
+  }
+
+  doCharge() {
+    this.aiTimer++;
+    this.state = 'charge';
+    const dx = this.target.x - this.x;
+    if (dx !== 0) this.facing = dx > 0 ? 1 : -1;
+    this.vx = this.facing * this.speed * BOSSES.fang.chargeSpeedMult;
+    this.hitboxActive = true;
+    this.attackDamage = BOSSES.fang.chargeDamage;
+    this.attackKnocksDown = true;
+    if (this.aiTimer >= 18) {
+      this.aiState = 'recover';
+      this.aiTimer = 0;
+      this.hitboxActive = false;
+      this.vx = 0;
+      this.state = 'recover';
+    }
+  }
+
+  doGroundpound() {
+    this.aiTimer++;
+    this.state = 'groundpound';
+    this.vx = 0;
+    this.vz = 0;
+    // Unblockable (§2.8): always telegraphed, and there's no block check to
+    // bypass since only enemies (Mamba Ninja) can block in this game.
+    this.hitboxActive = this.aiTimer <= 10;
+    this.attackDamage = BOSSES.fang.groundPoundDamage;
+    this.attackKnocksDown = true;
+    if (this.aiTimer >= 24) {
+      this.aiState = 'recover';
+      this.aiTimer = 0;
+      this.hitboxActive = false;
+      this.state = 'recover';
+    }
+  }
+}
+
 // Picks the right Enemy subclass for a type ID; every spawn should go
 // through this rather than `new Enemy(...)` directly once a type has its
 // own subclass.
@@ -562,6 +706,7 @@ export function createEnemy(typeId, opts = {}) {
   if (typeId === 'constrictor') return new ConstrictorEnemy(opts);
   if (typeId === 'spittingCobra') return new SpittingCobraEnemy(opts);
   if (typeId === 'mambaNinja') return new MambaNinjaEnemy(opts);
+  if (typeId === 'fang') return new FangBoss(opts);
   return new Enemy(typeId, opts);
 }
 
