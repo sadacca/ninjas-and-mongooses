@@ -1,0 +1,163 @@
+// Every tunable number in the game lives here. No magic numbers elsewhere.
+
+export const SCREEN = {
+  W: 256,
+  H: 224,
+  SCALE: 3,
+};
+
+export const LOGIC_HZ = 60;
+export const LOGIC_STEP = 1 / LOGIC_HZ;
+export const MAX_FRAME_TIME = 0.25; // clamp huge pauses (tab switch, debugger)
+
+export const FLOOR = {
+  TOP: 120,   // screen Y of the front edge of the walkable floor
+  Z_MIN: 0,   // front of floor
+  Z_MAX: 48,  // back of floor
+};
+
+export const PHYSICS = {
+  GRAVITY: 0.25, // px/frame^2, applied to vy while airborne
+};
+
+export const INPUT = {
+  BUFFER_FRAMES: 8,
+};
+
+// --- Playable characters (§1.2) -------------------------------------------
+
+export const CHARACTERS = {
+  kage: {
+    id: 'kage',
+    name: 'Kage',
+    subtitle: 'Ninja',
+    health: 100,
+    walkSpeed: 1.4,       // px/frame
+    comboDamage: [6, 6, 12],
+    comboSpeed: 'medium',
+    reach: 22,             // px
+    jumpHeight: 34,        // px
+    grabThrow: { dir: 'backward', distance: 40 },
+    special: {
+      name: 'Shuriken Spread',
+      hpCost: 10,
+      projectileCount: 3,
+      damage: 12,
+    },
+    super: {
+      name: 'Shadow Storm',
+      damage: 40,
+      hitsAllOnScreen: true,
+    },
+  },
+  rikki: {
+    id: 'rikki',
+    name: 'Rikki',
+    subtitle: 'Mongoose',
+    health: 85,
+    walkSpeed: 2.1,
+    comboDamage: [5, 5, 16],
+    comboSpeed: 'fast',
+    reach: 14,
+    jumpHeight: 42,
+    grabThrow: { dir: 'forward', distance: 55 },
+    special: {
+      name: 'Spin-Dash',
+      hpCost: 10,
+      travelDistance: 60,
+      damage: 20,
+      hitsAllInPath: true,
+    },
+    super: {
+      name: 'Frenzy Bite',
+      damage: 55,
+      hitsNearestCount: 3,
+    },
+  },
+};
+
+// --- The Snake Army (§1.3) -------------------------------------------------
+
+export const ENEMIES = {
+  viperGrunt: {
+    id: 'viperGrunt',
+    name: 'Viper Grunt',
+    hp: 20,
+    speed: 1.0,
+    comboHits: 2,
+    damagePerHit: 4,
+    points: 100,
+  },
+  sidewinder: {
+    id: 'sidewinder',
+    name: 'Sidewinder',
+    hp: 14,
+    speed: 2.4,
+    damagePerHit: 6,
+    retreatDistance: 40, // px, after landing a hit
+    points: 150,
+  },
+  constrictor: {
+    id: 'constrictor',
+    name: 'Constrictor',
+    hp: 55,
+    speed: 0.7,
+    armorThreshold: 12, // ignores flinch below this damage
+    squeezeDamagePerSec: 3,
+    points: 300,
+  },
+  spittingCobra: {
+    id: 'spittingCobra',
+    name: 'Spitting Cobra',
+    hp: 18,
+    speed: 1.2,
+    spitDamage: 6,
+    minDistance: 60,
+    maxDistance: 90,
+    spitIntervalFrames: 90,
+    points: 250,
+  },
+  mambaNinja: {
+    id: 'mambaNinja',
+    name: 'Mamba Ninja',
+    hp: 35,
+    speed: 1.9,
+    blockChance: 0.33,
+    teleportAfterHits: 3,
+    comboHits: 2,
+    points: 400,
+  },
+};
+
+// --- Spawn / aggression governor (§1.3) ------------------------------------
+
+export const SPAWN = {
+  MAX_ACTIVE: 4,
+  MAX_ATTACKING: 2,
+};
+
+// --- Feel requirements (§2) -------------------------------------------------
+
+export const FEEL = {
+  HITSTOP_NORMAL_FRAMES: 4,
+  HITSTOP_FINISHER_FRAMES: 8,
+  HITSTOP_SUPER_FRAMES: 12,
+
+  SHAKE_FINISHER: { px: 3, frames: 5 },
+  SHAKE_SUPER: { px: 6, frames: 10 },
+
+  HIT_FLASH_FRAMES: 2,
+
+  KNOCKDOWN_GETUP_FRAMES: 40,
+  KNOCKDOWN_INVINCIBLE_FRAMES: 15, // last N frames of getup
+
+  COMBO_CHAIN_WINDOW_FRAMES: 90,
+  COMBO_MULTIPLIER_THRESHOLD: 5,
+
+  ATTACK_CANCEL_WINDOW_PCT: 0.4, // last 40% of attack anim can cancel to next hit
+  COMBO_RESET_FRAMES: 30,        // no input for this long resets the combo
+
+  COYOTE_GRACE_FRAMES: 3,
+
+  ENEMY_TELEGRAPH_MIN_FRAMES: 12,
+};

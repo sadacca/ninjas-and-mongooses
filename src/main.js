@@ -2,19 +2,13 @@
 
 import { tickInput, isDown, getActionState } from './input.js';
 import { Entity, depthSort } from './entity.js';
-
-const SCREEN_W = 256;
-const SCREEN_H = 224;
-const LOGIC_HZ = 60;
-const LOGIC_STEP = 1 / LOGIC_HZ;
-const MAX_FRAME_TIME = 0.25; // clamp huge pauses (tab switch, debugger)
-const FLOOR_TOP = 120;
+import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR } from './data.js';
 
 const camera = { x: 0 };
 
 const canvas = document.getElementById('game');
-canvas.width = SCREEN_W;
-canvas.height = SCREEN_H;
+canvas.width = SCREEN.W;
+canvas.height = SCREEN.H;
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 
@@ -61,14 +55,14 @@ function renderInputDebug() {
 
 function render() {
   ctx.fillStyle = '#10102a';
-  ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+  ctx.fillRect(0, 0, SCREEN.W, SCREEN.H);
 
   // Floor band guide.
   ctx.strokeStyle = '#404058';
-  ctx.strokeRect(0, FLOOR_TOP, SCREEN_W, 48);
+  ctx.strokeRect(0, FLOOR.TOP, SCREEN.W, FLOOR.Z_MAX);
 
   for (const box of depthSort(debugBoxes)) {
-    const pos = box.screenPos(camera, FLOOR_TOP);
+    const pos = box.screenPos(camera, FLOOR.TOP);
     ctx.fillStyle = box.color;
     ctx.fillRect(pos.x - box.w / 2, pos.y - box.h, box.w, box.h);
     ctx.fillStyle = '#fff';

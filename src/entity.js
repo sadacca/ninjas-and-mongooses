@@ -1,12 +1,10 @@
 // Base entity: the 2.5D beat-'em-up plane (x, z, y) + simple physics.
 //
 // x = horizontal world position
-// z = depth on the floor, clamped to [0, 48] (0 = front, 48 = back)
+// z = depth on the floor, clamped to [FLOOR.Z_MIN, FLOOR.Z_MAX] (0 = front, 48 = back)
 // y = height off the ground (0 = standing), only affected by gravity
 
-const GRAVITY = 0.25; // px/frame^2, applied to vy while airborne
-const Z_MIN = 0;
-const Z_MAX = 48;
+import { PHYSICS, FLOOR } from './data.js';
 
 export class Entity {
   constructor({ x = 0, y = 0, z = 0, w = 16, h = 24, facing = 1 } = {}) {
@@ -30,14 +28,14 @@ export class Entity {
     this.y += this.vy;
 
     if (this.y > 0) {
-      this.vy -= GRAVITY;
+      this.vy -= PHYSICS.GRAVITY;
     } else {
       this.y = 0;
       this.vy = 0;
     }
 
-    if (this.z < Z_MIN) this.z = Z_MIN;
-    if (this.z > Z_MAX) this.z = Z_MAX;
+    if (this.z < FLOOR.Z_MIN) this.z = FLOOR.Z_MIN;
+    if (this.z > FLOOR.Z_MAX) this.z = FLOOR.Z_MAX;
   }
 
   // Screen-space position, per the projection rule in the design doc.
