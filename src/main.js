@@ -1,5 +1,8 @@
 // Boot, canvas setup, fixed-timestep game loop.
 
+import { drawSprite } from './gfx.js';
+import { SHURIKEN_TEST } from './sprites.js';
+
 const SCREEN_W = 256;
 const SCREEN_H = 224;
 const LOGIC_HZ = 60;
@@ -24,9 +27,19 @@ function update(dt) {
   // Placeholder for game logic; populated in later commits.
 }
 
+// Stress test: redraw the cached shuriken sprite many times per frame to
+// prove decodeSprite() only pays the pixel-loop cost once (Commit 2).
+const STRESS_DRAW_COUNT = 500;
+
 function render() {
   ctx.fillStyle = '#10102a';
   ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+  for (let i = 0; i < STRESS_DRAW_COUNT; i++) {
+    const x = (i * 37) % SCREEN_W;
+    const y = (i * 23) % SCREEN_H;
+    drawSprite(ctx, SHURIKEN_TEST, x, y, (i & 1) === 0);
+  }
 
   ctx.font = '8px monospace';
   ctx.fillStyle = '#00ff00';
