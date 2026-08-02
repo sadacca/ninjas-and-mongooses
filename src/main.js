@@ -4,7 +4,7 @@
 
 import { tickInput, pollGamepads, getActionState, justPressed } from './input.js';
 import { depthSort, Projectile, Breakable, Pickup } from './entity.js';
-import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL, SPAWN, SUPER, PICKUP, HUD } from './data.js';
+import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL, SPAWN, SUPER, PICKUP, HUD, SCORE } from './data.js';
 import { Player } from './player.js';
 import { Enemy, createEnemy, updateAggressionGovernor } from './enemy.js';
 import { drawSprite, drawSpriteSilhouette } from './gfx.js';
@@ -14,12 +14,13 @@ import {
 } from './combat.js';
 import { buildStage1, buildStage2, buildStage3, buildStage4, updateCamera, drawStage, lockCamera, unlockCamera } from './stage.js';
 import { SUSHI_ICON, SCROLL_ICON, COIN_ICON } from './sprites.js';
-import { drawHud, registerComboHit, tickCombos } from './hud.js';
+import { drawHud, registerComboHit, tickCombos, getComboMultiplier } from './hud.js';
 import * as audio from './audio.js';
 import {
   Scene, createSelectState, updateSelect, drawTitle, drawSelect, drawPauseOverlay,
   drawStageClear, drawGameOver, drawVictory, CONTINUE_SECONDS, MAX_CONTINUES, STAGE_CLEAR_FRAMES,
 } from './scenes.js';
+import { topHighScore, recordHighScore } from './scores.js';
 
 // Browser autoplay policy: the AudioContext can only start after a user
 // gesture. Fires once, whichever comes first (§3 Commit 26).
@@ -63,6 +64,7 @@ let titleBlinkTimer = 0;
 let stageClearTimer = 0;
 let gameOverTimer = 0;
 let continuesLeft = MAX_CONTINUES;
+let cachedHighScore = topHighScore(); // refreshed whenever a run ends (returnToTitle())
 
 // --- Gameplay world state (created/reset by loadStage(), §3 Commit 27) ------
 let camera = null;
@@ -80,6 +82,7 @@ let lockedWaveEnemies = [];
 let currentBossGroup = [];
 let bossTriggered = false;
 let spawnCounter = 0;
+let stageFrameTimer = 0; // frames since this stage loaded — drives the time bonus (§3 Commit 30)
 
 // Exposed for local debugging/inspection only; not used by game logic.
 window.__game = {
@@ -116,11 +119,14 @@ function loadStage(idx) {
   bossTriggered = false;
   spawnQueue = [];
   spawnCounter = 0;
+  stageFrameTimer = 0;
 
   player1.x = 120; player1.z = 24; player1.facing = 1;
+  player1.tookDamageThisStage = false;
   entities = [player1];
   if (player2) {
     player2.x = 100; player2.z = 24; player2.facing = 1;
+    player2.tookDamageThisStage = false;
     entities.push(player2);
   }
   for (const b of stage.breakables) {
@@ -152,7 +158,13 @@ function continueGame() {
   scene = Scene.GAMEPLAY;
 }
 
+// The run is truly over here — either Victory or a final Game Over with no
+// continues left — so this is the one place to bank the score before the
+// players are dropped (§3 Commit 30).
 function returnToTitle() {
+  const finalScore = [player1, player2].filter(Boolean).reduce((sum, p) => sum + p.score, 0);
+  recordHighScore(finalScore);
+  cachedHighScore = topHighScore();
   scene = Scene.TITLE;
   player1 = null;
   player2 = null;
@@ -183,11 +195,16 @@ function resolveCombat() {
       attacker.hitTargets.add(target);
       const damage = attacker.currentAttackDamage();
       applyHit(target, attacker, damage, { finisher: !!attacker.attackKnocksDown });
-      if (target instanceof Enemy && !target.alive) audio.sfxEnemyDeath();
+      const killedEnemy = target instanceof Enemy && !target.alive;
+      if (killedEnemy) audio.sfxEnemyDeath();
       // Super meter fills 1% per point of damage dealt (§3 Commit 19).
       if (attacker instanceof Player) {
         attacker.superMeter = Math.min(SUPER.METER_MAX, attacker.superMeter + damage);
         registerComboHit(attacker); // §2.9 combo counter, shown in the HUD
+        console.log('DEBUG player hit', { killedEnemy, targetAlive: target.alive, points: target.points, mult: getComboMultiplier(attacker), scoreBefore: attacker.score });
+        // Score for damage (§3 Commit 30): a kill awards the enemy's point
+        // value, scaled by whatever combo tier this hit just reached.
+        if (killedEnemy) attacker.score += target.points * getComboMultiplier(attacker);
       }
     }
   }
@@ -275,12 +292,29 @@ function updateSpawns() {
 // camera until every enemy it spawned is dead — since the arena is sealed
 // off anyway, its enemies spawn immediately rather than drip-feeding
 // through the MAX_ACTIVE spawn manager (which is for ambient encounters).
+// No-damage and time bonuses (§3 Commit 30), awarded to every active player
+// the instant a stage's boss dies. Time bonus decays linearly from
+// TIME_BONUS_MAX at TIME_BONUS_PAR_FRAMES down to 0 at TIME_BONUS_ZERO_FRAMES.
+function awardStageClearBonus() {
+  const elapsed = stageFrameTimer;
+  const span = SCORE.TIME_BONUS_ZERO_FRAMES - SCORE.TIME_BONUS_PAR_FRAMES;
+  const overPar = Math.max(0, elapsed - SCORE.TIME_BONUS_PAR_FRAMES);
+  const timeBonus = Math.round(SCORE.TIME_BONUS_MAX * Math.max(0, 1 - overPar / span));
+
+  for (const p of [player1, player2]) {
+    if (!p) continue;
+    p.score += timeBonus;
+    if (!p.tookDamageThisStage) p.score += SCORE.NO_DAMAGE_BONUS;
+  }
+}
+
 function updateWaveDirector() {
   if (stage.arenaLocked) {
     if (currentBossGroup.length > 0) {
       if (currentBossGroup.every((b) => !b.alive)) {
         unlockCamera(stage);
         currentBossGroup = [];
+        awardStageClearBonus();
         // Boss down: either the next stage's Stage Clear banner, or, if
         // this was the last stage in STAGES, Victory (§3 Commit 27).
         if (stageIndex + 1 >= STAGES.length) {
@@ -488,6 +522,7 @@ function updateGameplayScene(dt) {
     return;
   }
 
+  stageFrameTimer++;
   const grabCandidates = entities.filter((e) => !(e instanceof Player)); // friendly fire off: never grab a teammate
   for (const e of entities) {
     if (e instanceof Player) e.setGrabCandidates(grabCandidates);
@@ -678,7 +713,7 @@ function render() {
   ctx.fillRect(-4, -4, SCREEN.W + 8, SCREEN.H + 8);
 
   if (scene === Scene.TITLE) {
-    drawTitle(ctx, SCREEN.W, SCREEN.H, titleBlinkTimer);
+    drawTitle(ctx, SCREEN.W, SCREEN.H, titleBlinkTimer, cachedHighScore);
   } else if (scene === Scene.SELECT) {
     drawSelect(ctx, SCREEN.W, SCREEN.H, selectState);
   } else {

@@ -80,6 +80,7 @@ export class Player extends Entity {
     this.score = 0; // formalized further in Commit 30
     this.lives = HUD.START_LIVES;
     this._reviveInvincibleTimer = 0; // set by respawn() (§3 Commit 27)
+    this.tookDamageThisStage = false; // §3 Commit 30's no-damage stage bonus
     this.state = 'idle';
     this.animFrame = 0;
     this.animTimer = 0;
@@ -214,10 +215,13 @@ export class Player extends Entity {
     return null;
   }
 
-  // Super meter resets on death (§3 Commit 19); a life is spent too.
+  // Super meter resets on death (§3 Commit 19); a life is spent too. Also
+  // marks the no-damage-bonus (§3 Commit 30) forfeited for this stage —
+  // main.js's loadStage() clears the flag back to false on entry.
   takeDamage(amount) {
     const wasAlive = this.alive;
     super.takeDamage(amount);
+    if (amount > 0) this.tookDamageThisStage = true;
     if (wasAlive && !this.alive) {
       this.superMeter = 0;
       this.lives = Math.max(0, this.lives - 1);

@@ -5,7 +5,7 @@
 // same margins the boss health bar (main.js) leaves clear at barX=40 — so
 // the two never overlap.
 
-import { SCREEN, SUPER, FEEL, CHARACTERS, HUD } from './data.js';
+import { SCREEN, SUPER, FEEL, CHARACTERS, HUD, SCORE } from './data.js';
 import { drawSpriteRegion } from './gfx.js';
 import { KAGE_IDLE, RIKKI_IDLE } from './sprites.js';
 
@@ -39,6 +39,17 @@ export function registerComboHit(player) {
   s.count++;
   s.timer = FEEL.COMBO_CHAIN_WINDOW_FRAMES;
   comboState.set(player, s);
+}
+
+// The score multiplier a kill should use right now (§3 Commit 30): highest
+// combo tier whose threshold the player's current chain has reached.
+export function getComboMultiplier(player) {
+  const s = comboState.get(player);
+  const count = s ? s.count : 0;
+  for (const tier of SCORE.COMBO_TIERS) {
+    if (count >= tier.count) return tier.multiplier;
+  }
+  return 1;
 }
 
 export function tickCombos(players) {

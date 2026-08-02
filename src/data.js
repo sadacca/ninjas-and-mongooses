@@ -382,6 +382,25 @@ export const HUD = {
   GHOST_DRAIN_PER_FRAME: 0.5, // hp/frame the "damage taken" ghost bar lags by
 };
 
+// --- Scoring, ranking, persistence (§3 Commit 30) ---------------------------
+// Killing an enemy awards its ENEMIES/BOSSES `points` value, multiplied by
+// whichever combo tier is active when the killing blow lands (§2.9's combo
+// counter, tracked in hud.js). Clearing a stage adds a no-damage bonus (if
+// untouched) and a time bonus that decays the longer the stage took.
+export const SCORE = {
+  COMBO_TIERS: [
+    { count: 20, multiplier: 4 },
+    { count: 10, multiplier: 3 },
+    { count: 5, multiplier: 2 },
+  ],
+  NO_DAMAGE_BONUS: 1000,
+  TIME_BONUS_MAX: 2000,
+  TIME_BONUS_PAR_FRAMES: 180 * 60, // 3 minutes at 60fps: full time bonus inside this
+  TIME_BONUS_ZERO_FRAMES: 600 * 60, // 10 minutes: time bonus floors to 0 past this
+  HIGH_SCORE_KEY: 'ninjasAndMongooses.highScores',
+  HIGH_SCORE_MAX_ENTRIES: 10,
+};
+
 // --- Audio (§3 Commit 26) ----------------------------------------------------
 // Chiptune sequencer data: fixed-length step arrays looped at
 // FRAMES_PER_STEP logic frames per step. A step is a note-name string

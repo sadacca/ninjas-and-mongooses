@@ -56,9 +56,10 @@ function centeredText(ctx, text, x, y, color, font = '8px monospace') {
   ctx.textAlign = 'left';
 }
 
-export function drawTitle(ctx, screenW, screenH, blinkTimer) {
+export function drawTitle(ctx, screenW, screenH, blinkTimer, highScore = 0) {
   centeredText(ctx, 'NINJAS & MONGOOSES', screenW / 2, 70, '#68c8f0', 'bold 12px monospace');
   centeredText(ctx, 'vs. THE SNAKE ARMY', screenW / 2, 86, '#f08030');
+  centeredText(ctx, `HIGH SCORE: ${highScore}`, screenW / 2, 110, '#f8d848');
   if (blinkTimer < 40) centeredText(ctx, 'PRESS START', screenW / 2, 140, '#f4f4f4');
   centeredText(ctx, 'ARROWS/WASD MOVE   ./F ATTACK   //G JUMP', screenW / 2, 180, '#9090a8');
   centeredText(ctx, ',/R SPECIAL   M/T SUPER   ENTER START', screenW / 2, 190, '#9090a8');
