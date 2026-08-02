@@ -328,3 +328,10 @@ export const PICKUP = {
 export const MAMBA_AI = {
   TELEPORT_DISTANCE: 16, // px behind the target it reappears at
 };
+
+// HUD (§3 Commit 25). Lives/continues are fully wired into a game-over flow
+// in Commit 27 — for now the HUD just displays the count.
+export const HUD = {
+  START_LIVES: 3,
+  GHOST_DRAIN_PER_FRAME: 0.5, // hp/frame the "damage taken" ghost bar lags by
+};

@@ -3,7 +3,7 @@
 // Commit 11: jump attack, dash, dash attack.
 
 import { Entity } from './entity.js';
-import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES, GRAB, CONSTRICTOR_AI, SPECIAL, SUPER } from './data.js';
+import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES, GRAB, CONSTRICTOR_AI, SPECIAL, SUPER, HUD } from './data.js';
 import { isDown, justPressed, isBuffered, consumeBuffered } from './input.js';
 import { getAttackHitbox, getHurtbox, boxesOverlap, requestShake, requestFlash } from './combat.js';
 import {
@@ -77,6 +77,7 @@ export class Player extends Entity {
     this.hp = stats.health;
     this.maxHp = stats.health;
     this.score = 0; // formalized further in Commit 30
+    this.lives = HUD.START_LIVES; // game-over/continue flow arrives in Commit 27
     this.state = 'idle';
     this.animFrame = 0;
     this.animTimer = 0;
@@ -198,10 +199,14 @@ export class Player extends Entity {
     return null;
   }
 
-  // Super meter resets on death (§3 Commit 19).
+  // Super meter resets on death (§3 Commit 19); a life is spent too.
   takeDamage(amount) {
+    const wasAlive = this.alive;
     super.takeDamage(amount);
-    if (!this.alive) this.superMeter = 0;
+    if (wasAlive && !this.alive) {
+      this.superMeter = 0;
+      this.lives = Math.max(0, this.lives - 1);
+    }
   }
 
   startSpecial() {

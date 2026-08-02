@@ -12,6 +12,7 @@ import {
 } from './combat.js';
 import { buildStage1, updateCamera, drawStage, lockCamera, unlockCamera } from './stage.js';
 import { CRATE, BARREL, SUSHI_ICON, SCROLL_ICON, COIN_ICON } from './sprites.js';
+import { drawHud, registerComboHit, tickCombos } from './hud.js';
 
 // Reach used to project an attacker's hitbox — Players keep it on
 // stats.reach, Enemies keep it directly on the instance.
@@ -97,6 +98,7 @@ function resolveCombat() {
       // Super meter fills 1% per point of damage dealt (§3 Commit 19).
       if (attacker instanceof Player) {
         attacker.superMeter = Math.min(SUPER.METER_MAX, attacker.superMeter + damage);
+        registerComboHit(attacker); // §2.9 combo counter, shown in the HUD
       }
     }
   }
@@ -391,6 +393,7 @@ function update(dt) {
   updateCamera(camera, stage, [player1, player2], SCREEN.W);
   tickShake();
   tickFlash();
+  tickCombos([player1, player2]);
   tickInput();
 }
 
@@ -477,22 +480,25 @@ function render() {
   }
 
   if (currentBoss) drawBossHealthBar(currentBoss);
+  drawHud(ctx, player1, player2);
 
-  ctx.font = '8px monospace';
-  ctx.fillStyle = '#00ff00';
-  ctx.fillText(`FPS: ${fpsDisplay}`, 4, currentBoss ? 24 : 10);
-  ctx.fillStyle = '#f0c090';
-  ctx.fillText(`Dummy1 HP: ${dummy.hp} (hits: ${dummy.hitCount})`, 4, 40);
-  ctx.fillText(`Dummy2 HP: ${dummy2.hp} (hits: ${dummy2.hitCount})`, 4, 50);
-  const enemies = entities.filter((e) => e instanceof Enemy);
-  const attacking = enemies.filter((e) => e.aiState === 'windup' || e.aiState === 'attack').length;
-  ctx.fillText(`Enemies active: ${enemies.length} attacking: ${attacking} queued: ${spawnQueue.length}`, 4, 60);
-  ctx.fillStyle = '#f8d848';
-  ctx.fillText(`Super: ${Math.round(player1.superMeter)}%`, 4, 70);
-  ctx.fillStyle = stage.arenaLocked ? '#d03030' : '#4ca832';
-  ctx.fillText(`Wave ${waveIndex}/${stage.waves.length} locked:${stage.arenaLocked}`, 4, 80);
-
-  renderInputDebug();
+  // Internal diagnostics (FPS, training dummies, spawn/wave state, raw input
+  // state) stay behind the F1 debug toggle now that the real HUD (§3 Commit
+  // 25) covers what a player actually needs to see.
+  if (debugBoxes) {
+    ctx.font = '8px monospace';
+    ctx.fillStyle = '#00ff00';
+    ctx.fillText(`FPS: ${fpsDisplay}`, 4, 70);
+    ctx.fillStyle = '#f0c090';
+    ctx.fillText(`Dummy1 HP: ${dummy.hp} (hits: ${dummy.hitCount})`, 4, 80);
+    ctx.fillText(`Dummy2 HP: ${dummy2.hp} (hits: ${dummy2.hitCount})`, 4, 90);
+    const enemies = entities.filter((e) => e instanceof Enemy);
+    const attacking = enemies.filter((e) => e.aiState === 'windup' || e.aiState === 'attack').length;
+    ctx.fillText(`Enemies active: ${enemies.length} attacking: ${attacking} queued: ${spawnQueue.length}`, 4, 100);
+    ctx.fillStyle = stage.arenaLocked ? '#d03030' : '#4ca832';
+    ctx.fillText(`Wave ${waveIndex}/${stage.waves.length} locked:${stage.arenaLocked}`, 4, 110);
+    renderInputDebug();
+  }
 
   const flashAlpha = getFlashAlpha();
   if (flashAlpha > 0) {
