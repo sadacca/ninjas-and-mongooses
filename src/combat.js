@@ -71,6 +71,15 @@ export function resolveHits(attackerHitbox, targets, alreadyHit) {
 // `finisher` (the 3rd combo hit) knocks the target down instead of just
 // staggering it.
 export function applyHit(target, attacker, damage, { finisher = false } = {}) {
+  // Mamba Ninja blocks frontal attacks a fraction of the time (§3 Commit 17):
+  // no damage, no flinch, just a clash — both sides still get a light
+  // hitstop so the block reads as an actual event rather than a miss.
+  if (target.tryBlock && target.tryBlock(attacker)) {
+    target.hitstopTimer = FEEL.HITSTOP_NORMAL_FRAMES;
+    attacker.hitstopTimer = FEEL.HITSTOP_NORMAL_FRAMES;
+    return;
+  }
+
   target.takeDamage(damage);
 
   const hitstop = finisher ? FEEL.HITSTOP_FINISHER_FRAMES : FEEL.HITSTOP_NORMAL_FRAMES;

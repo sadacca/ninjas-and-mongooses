@@ -4,7 +4,7 @@
 // later commits (15-17) add the rest of the Snake Army on top of this base.
 
 import { Entity } from './entity.js';
-import { ENEMIES, ENEMY_AI, SPAWN, FLOOR, SIDEWINDER_AI, CONSTRICTOR_AI, COBRA_AI, PROJECTILE, FEEL } from './data.js';
+import { ENEMIES, ENEMY_AI, SPAWN, FLOOR, SIDEWINDER_AI, CONSTRICTOR_AI, COBRA_AI, MAMBA_AI, PROJECTILE, FEEL } from './data.js';
 import {
   GRUNT_IDLE, GRUNT_WALK, GRUNT_WINDUP, GRUNT_ATTACK, GRUNT_HURT, GRUNT_KNOCKDOWN, GRUNT_GETUP,
   SIDEWINDER_IDLE, SIDEWINDER_WALK, SIDEWINDER_WINDUP, SIDEWINDER_ATTACK, SIDEWINDER_HURT,
@@ -12,6 +12,7 @@ import {
   CONSTRICTOR_IDLE, CONSTRICTOR_WALK, CONSTRICTOR_WINDUP, CONSTRICTOR_ATTACK, CONSTRICTOR_SQUEEZE,
   CONSTRICTOR_HURT, CONSTRICTOR_KNOCKDOWN, CONSTRICTOR_GETUP,
   COBRA_IDLE, COBRA_WALK, COBRA_WINDUP, COBRA_ATTACK, COBRA_HURT, COBRA_KNOCKDOWN, COBRA_GETUP,
+  MAMBA_IDLE, MAMBA_WALK, MAMBA_WINDUP, MAMBA_ATTACK, MAMBA_BLOCK, MAMBA_HURT, MAMBA_KNOCKDOWN, MAMBA_GETUP,
   VENOM_GLOB,
 } from './sprites.js';
 
@@ -56,6 +57,16 @@ const SPRITE_SETS = {
     hurt: [COBRA_HURT],
     knockdown: [COBRA_KNOCKDOWN],
     getup: [COBRA_GETUP],
+  },
+  mambaNinja: {
+    idle: MAMBA_IDLE,
+    walk: MAMBA_WALK,
+    windup: [MAMBA_WINDUP],
+    attack: [MAMBA_ATTACK],
+    block: [MAMBA_BLOCK],
+    hurt: [MAMBA_HURT],
+    knockdown: [MAMBA_KNOCKDOWN],
+    getup: [MAMBA_GETUP],
   },
 };
 
@@ -491,6 +502,58 @@ export class SpittingCobraEnemy extends Enemy {
   }
 }
 
+// --- Mamba Ninja: blocks, teleports after 3 hits, 2-hit combo -------------
+// The base Enemy class's approach/windup/attack/recover cycle already gives
+// it a Grunt-like 2-hit combo (ENEMIES.mambaNinja.comboHits) with no
+// override needed — only blocking and the post-hit teleport are new here.
+
+export class MambaNinjaEnemy extends Enemy {
+  constructor(opts = {}) {
+    super('mambaNinja', opts);
+    this.hitsSinceTeleport = 0;
+    this.blockFlashTimer = 0;
+  }
+
+  // Called by combat.js's applyHit() before damage is applied. Only blocks
+  // attacks coming from in front (the direction this enemy is facing).
+  tryBlock(attacker) {
+    const dx = attacker.x - this.x;
+    const isFrontal = (this.facing >= 0 && dx >= 0) || (this.facing < 0 && dx < 0);
+    if (!isFrontal) return false;
+    if (Math.random() >= this.cfg.blockChance) return false;
+    this.blockFlashTimer = 10;
+    return true;
+  }
+
+  takeDamage(amount) {
+    super.takeDamage(amount);
+    if (!this.alive) return;
+    this.hitsSinceTeleport++;
+    if (this.hitsSinceTeleport >= this.cfg.teleportAfterHits) {
+      this.hitsSinceTeleport = 0;
+      this.teleportBehindTarget();
+    }
+  }
+
+  teleportBehindTarget() {
+    if (!this.target) return;
+    const behindDir = this.target.facing >= 0 ? -1 : 1; // opposite of where the target is facing
+    this.x = this.target.x + behindDir * MAMBA_AI.TELEPORT_DISTANCE;
+    this.z = this.target.z;
+    this.facing = -behindDir; // face back toward the target
+    this.aiState = 'approach';
+    this.aiTimer = 0;
+  }
+
+  postPhysics(dt) {
+    super.postPhysics(dt);
+    if (this.blockFlashTimer > 0) {
+      this.blockFlashTimer--;
+      this.state = 'block';
+    }
+  }
+}
+
 // Picks the right Enemy subclass for a type ID; every spawn should go
 // through this rather than `new Enemy(...)` directly once a type has its
 // own subclass.
@@ -498,6 +561,7 @@ export function createEnemy(typeId, opts = {}) {
   if (typeId === 'sidewinder') return new SidewinderEnemy(opts);
   if (typeId === 'constrictor') return new ConstrictorEnemy(opts);
   if (typeId === 'spittingCobra') return new SpittingCobraEnemy(opts);
+  if (typeId === 'mambaNinja') return new MambaNinjaEnemy(opts);
   return new Enemy(typeId, opts);
 }
 

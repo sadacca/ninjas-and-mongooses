@@ -260,3 +260,8 @@ export const COBRA_AI = {
 export const PROJECTILE = {
   LIFE_FRAMES: 120,
 };
+
+// Mamba Ninja: blocks, teleports after being hit enough times (§3 Commit 17).
+export const MAMBA_AI = {
+  TELEPORT_DISTANCE: 16, // px behind the target it reappears at
+};

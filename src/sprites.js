@@ -242,6 +242,29 @@ export const COBRA_HURT = buildHumanoid({ ...COBRA_BODY, legPhase: 2, armPose: '
 export const COBRA_KNOCKDOWN = buildHumanoid({ ...COBRA_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
 export const COBRA_GETUP = buildHumanoid({ ...COBRA_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
+// --- Mamba Ninja (Snake Army) — 16x24, mirrors the player's ninja ----------
+
+const MAMBA_BODY = { bodyColor: 'k', bodyDark: 'p', skin: 'G', accent: 'c' };
+
+export const MAMBA_IDLE = [
+  buildHumanoid({ ...MAMBA_BODY, legPhase: 0, armPose: 'idle' }),
+  buildHumanoid({ ...MAMBA_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+];
+
+export const MAMBA_WALK = [
+  buildHumanoid({ ...MAMBA_BODY, legPhase: 1, armPose: 'walk' }),
+  buildHumanoid({ ...MAMBA_BODY, legPhase: 2, armPose: 'walk' }),
+  buildHumanoid({ ...MAMBA_BODY, legPhase: 3, armPose: 'walk' }),
+  buildHumanoid({ ...MAMBA_BODY, legPhase: 2, armPose: 'walk' }),
+];
+
+export const MAMBA_WINDUP = buildHumanoid({ ...MAMBA_BODY, legPhase: 0, armPose: 'block' });
+export const MAMBA_ATTACK = buildHumanoid({ ...MAMBA_BODY, legPhase: 1, armPose: 'attack1' });
+export const MAMBA_BLOCK = buildHumanoid({ ...MAMBA_BODY, legPhase: 0, armPose: 'block', crouch: 1 });
+export const MAMBA_HURT = buildHumanoid({ ...MAMBA_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const MAMBA_KNOCKDOWN = buildHumanoid({ ...MAMBA_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const MAMBA_GETUP = buildHumanoid({ ...MAMBA_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+
 // --- Projectiles — 8x8 (§1.4, Commit 16) -----------------------------------
 
 export const VENOM_GLOB = [

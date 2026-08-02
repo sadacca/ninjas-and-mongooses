@@ -49,6 +49,7 @@ for (let i = 0; i < 6; i++) {
 spawnQueue.push({ typeId: 'sidewinder', x: 260, z: 24 });
 spawnQueue.push({ typeId: 'constrictor', x: 280, z: 24 });
 spawnQueue.push({ typeId: 'spittingCobra', x: 300, z: 24 });
+spawnQueue.push({ typeId: 'mambaNinja', x: 320, z: 24 });
 
 // Exposed for local debugging/inspection only; not used by game logic.
 window.__game = { player1, dummy, dummy2, entities, spawnQueue };
