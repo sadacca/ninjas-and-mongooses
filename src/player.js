@@ -1,13 +1,17 @@
-// Player characters: movement, animation state, and (in later commits)
-// combat. Commit 6 covers 8-directional walking; Commit 7 adds jumping.
+// Player characters: movement, animation, and combat state.
+// Commit 6: walking. Commit 7: jumping. Commit 8: 3-hit combo.
 
 import { Entity } from './entity.js';
-import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT } from './data.js';
-import { isDown, justPressed } from './input.js';
-import { KAGE_IDLE, KAGE_WALK, KAGE_JUMP_RISE, KAGE_JUMP_FALL, KAGE_LAND } from './sprites.js';
+import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK } from './data.js';
+import { isDown, justPressed, isBuffered, consumeBuffered } from './input.js';
+import {
+  KAGE_IDLE, KAGE_WALK, KAGE_JUMP_RISE, KAGE_JUMP_FALL, KAGE_LAND,
+  KAGE_ATTACK1, KAGE_ATTACK2, KAGE_ATTACK3,
+} from './sprites.js';
 
 const IDLE_FRAME_HOLD = 20; // logic frames per idle animation frame (slow)
 const WALK_FRAME_HOLD = 6;  // logic frames per walk-cycle frame
+const HOLD_STATIC = 1e9;    // effectively "don't cycle" for single-frame poses
 
 const SPRITE_SETS = {
   kage: {
@@ -16,7 +20,16 @@ const SPRITE_SETS = {
     jumpRise: [KAGE_JUMP_RISE],
     jumpFall: [KAGE_JUMP_FALL],
     land: [KAGE_LAND],
+    attack1: [KAGE_ATTACK1],
+    attack2: [KAGE_ATTACK2],
+    attack3: [KAGE_ATTACK3],
   },
+};
+
+const ATTACK_DURATIONS = {
+  1: ATTACK.HIT1_FRAMES,
+  2: ATTACK.HIT2_FRAMES,
+  3: ATTACK.FINISHER_FRAMES,
 };
 
 export class Player extends Entity {
@@ -36,17 +49,90 @@ export class Player extends Entity {
     this.landRecoveryTimer = 0;
     // v0 chosen so the parabola peaks at stats.jumpHeight px under PHYSICS.GRAVITY.
     this.jumpVelocity = Math.sqrt(2 * PHYSICS.GRAVITY * stats.jumpHeight);
+
+    // Combo state.
+    this.attacking = false;
+    this.comboStep = 0;       // 0 = no combo in progress, 1/2/3 = current hit
+    this.attackTimer = 0;
+    this.attackDuration = 0;
+    this.comboCooldownTimer = 0; // frames since the combo chain last had input
+    this.hitboxActive = false;   // true only during the attack's active frame window
   }
 
   update(dt) {
+    this.handleAttack();
     this.readMovementInput();
     super.update(dt);
     this.resolveLanding();
     this.advanceAnimation();
   }
 
+  // Returns true if the next attack hit can start now (cancel window or idle).
+  cancelWindowOpen() {
+    const cancelStart = this.attackDuration * (1 - FEEL.ATTACK_CANCEL_WINDOW_PCT);
+    return this.attackTimer >= cancelStart;
+  }
+
+  startAttack(step) {
+    this.comboStep = step;
+    this.attacking = true;
+    this.attackTimer = 0;
+    this.attackDuration = ATTACK_DURATIONS[step];
+    this.state = `attack${step}`;
+    this.animFrame = 0;
+    this.animTimer = 0;
+    this.comboCooldownTimer = 0;
+  }
+
+  handleAttack() {
+    const p = this.playerNum;
+    const wantsAttack = justPressed(p, 'attack') || isBuffered(p, 'attack');
+
+    if (this.attacking) {
+      this.attackTimer++;
+      this.hitboxActive =
+        this.attackTimer >= ATTACK.ACTIVE_START_FRAME && this.attackTimer <= ATTACK.ACTIVE_END_FRAME;
+
+      if (this.cancelWindowOpen() && this.comboStep < 3 && wantsAttack) {
+        consumeBuffered(p, 'attack');
+        this.startAttack(this.comboStep + 1);
+        return;
+      }
+
+      if (this.attackTimer >= this.attackDuration) {
+        this.attacking = false;
+        this.hitboxActive = false;
+        this.comboCooldownTimer = 0;
+        if (this.comboStep >= 3) this.comboStep = 0; // finisher always ends the chain
+      }
+      return;
+    }
+
+    // Not currently attacking: age the combo-reset window.
+    if (this.comboStep > 0) {
+      this.comboCooldownTimer++;
+      if (this.comboCooldownTimer > FEEL.COMBO_RESET_FRAMES) {
+        this.comboStep = 0;
+      }
+    }
+
+    if (!this.airborne && this.landRecoveryTimer <= 0 && wantsAttack) {
+      consumeBuffered(p, 'attack');
+      this.startAttack(this.comboStep >= 3 ? 1 : this.comboStep + 1);
+    }
+  }
+
   readMovementInput() {
     const p = this.playerNum;
+
+    if (this.attacking) {
+      // Directional facing lock (§2.10): can't turn or move during an attack.
+      this.vx = 0;
+      this.vz = 0;
+      this.moving = false;
+      return;
+    }
+
     let ix = 0;
     let iz = 0;
 
@@ -91,6 +177,7 @@ export class Player extends Entity {
   }
 
   resolveLanding() {
+    if (this.attacking) return;
     if (this.landRecoveryTimer > 0) {
       this.landRecoveryTimer--;
       this.state = 'land';
@@ -108,7 +195,7 @@ export class Player extends Entity {
     const set = SPRITE_SETS[this.charId];
     let hold = IDLE_FRAME_HOLD;
     if (this.state === 'walk') hold = WALK_FRAME_HOLD;
-    else if (this.state === 'jumpRise' || this.state === 'jumpFall' || this.state === 'land') hold = 1e9; // static pose
+    else if (this.state !== 'idle') hold = HOLD_STATIC; // jump/land/attack poses are static
 
     const frames = set[this.state] || set.idle;
     if (this.animTimer >= hold) {

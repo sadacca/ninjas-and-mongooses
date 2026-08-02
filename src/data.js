@@ -29,6 +29,16 @@ export const PLAYER_MOVEMENT = {
   LAND_RECOVERY_FRAMES: 4,
 };
 
+// Basic 3-hit ground combo (§3 Commit 8). Damage values themselves live on
+// CHARACTERS[id].comboDamage; this table is timing only.
+export const ATTACK = {
+  HIT1_FRAMES: 10,
+  HIT2_FRAMES: 10,
+  FINISHER_FRAMES: 16,
+  ACTIVE_START_FRAME: 4, // hitbox is live from frame 4..7 (inclusive) of each attack
+  ACTIVE_END_FRAME: 7,
+};
+
 // --- Playable characters (§1.2) -------------------------------------------
 
 export const CHARACTERS = {
