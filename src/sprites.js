@@ -153,6 +153,28 @@ export const KAGE_CAST = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'ca
 
 // Rikki (Mongoose) frames are added in Commit 20 alongside co-op support.
 
+// --- Viper Grunt (Snake Army) — 16x24 --------------------------------------
+
+const GRUNT_BODY = { bodyColor: 'g', bodyDark: 'G', skin: 'G', accent: 'y' };
+
+export const GRUNT_IDLE = [
+  buildHumanoid({ ...GRUNT_BODY, legPhase: 0, armPose: 'idle' }),
+  buildHumanoid({ ...GRUNT_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+];
+
+export const GRUNT_WALK = [
+  buildHumanoid({ ...GRUNT_BODY, legPhase: 1, armPose: 'walk' }),
+  buildHumanoid({ ...GRUNT_BODY, legPhase: 2, armPose: 'walk' }),
+  buildHumanoid({ ...GRUNT_BODY, legPhase: 3, armPose: 'walk' }),
+  buildHumanoid({ ...GRUNT_BODY, legPhase: 2, armPose: 'walk' }),
+];
+
+export const GRUNT_WINDUP = buildHumanoid({ ...GRUNT_BODY, legPhase: 0, armPose: 'block' });
+export const GRUNT_ATTACK = buildHumanoid({ ...GRUNT_BODY, legPhase: 1, armPose: 'attack1' });
+export const GRUNT_HURT = buildHumanoid({ ...GRUNT_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const GRUNT_KNOCKDOWN = buildHumanoid({ ...GRUNT_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const GRUNT_GETUP = buildHumanoid({ ...GRUNT_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+
 // 16x16 test sprite used to validate the pixel-art pipeline (Commit 2).
 export const SHURIKEN_TEST = [
   '................',

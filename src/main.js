@@ -2,11 +2,17 @@
 
 import { tickInput, getActionState } from './input.js';
 import { depthSort, TrainingDummy } from './entity.js';
-import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR } from './data.js';
+import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL } from './data.js';
 import { Player } from './player.js';
+import { Enemy } from './enemy.js';
 import { drawSprite, drawSpriteSilhouette } from './gfx.js';
 import { getAttackHitbox, getHurtbox, boxesOverlap, resolveHits, drawBox, applyHit, tickShake, getShakeOffset } from './combat.js';
-import { GRAB, FEEL } from './data.js';
+
+// Reach used to project an attacker's hitbox — Players keep it on
+// stats.reach, Enemies keep it directly on the instance.
+function getReach(entity) {
+  return entity.reach ?? entity.stats?.reach ?? 16;
+}
 
 const camera = { x: 0 };
 
@@ -28,12 +34,13 @@ const player1 = new Player('kage', 1, { x: 120, z: 24 });
 const dummy = new TrainingDummy({ x: 135, z: 24 });
 // Second dummy, further along x, so a throw has something to collide with
 // (Commit 12's "thrown enemies deal 10 dmg to any other enemy they collide
-// with" — there are no real enemies until Commit 13).
+// with").
 const dummy2 = new TrainingDummy({ x: 90, z: 24 });
-const entities = [player1, dummy, dummy2];
+const grunt = new Enemy('viperGrunt', { x: 220, z: 30, facing: -1 });
+const entities = [player1, dummy, dummy2, grunt];
 
 // Exposed for local debugging/inspection only; not used by game logic.
-window.__game = { player1, dummy, dummy2, entities };
+window.__game = { player1, dummy, dummy2, grunt, entities };
 
 let debugBoxes = false;
 window.addEventListener('keydown', (e) => {
@@ -45,14 +52,13 @@ window.addEventListener('keydown', (e) => {
 
 function resolveCombat() {
   for (const attacker of entities) {
-    if (!(attacker instanceof Player)) continue;
     if (!attacker.hitboxActive) continue;
-    const hitbox = getAttackHitbox(attacker, attacker.stats.reach);
+    const hitbox = getAttackHitbox(attacker, getReach(attacker));
     const targets = entities.filter((e) => e !== attacker);
     const newlyHit = resolveHits(hitbox, targets, attacker.hitTargets);
     for (const target of newlyHit) {
       attacker.hitTargets.add(target);
-      applyHit(target, attacker, attacker.currentAttackDamage(), { finisher: attacker.attackKnocksDown });
+      applyHit(target, attacker, attacker.currentAttackDamage(), { finisher: !!attacker.attackKnocksDown });
     }
   }
 }
@@ -79,6 +85,7 @@ function update(dt) {
   // input, not before, or justPressed() would always read false.
   for (const e of entities) {
     if (e instanceof Player) e.setGrabCandidates(entities);
+    if (e instanceof Enemy) e.target = player1; // nearest-player targeting arrives with co-op (Commit 20)
   }
   for (const e of entities) e.update(dt);
   resolveCombat();
@@ -114,7 +121,7 @@ function render() {
   for (const e of depthSort(entities)) {
     const pos = e.screenPos(camera, FLOOR.TOP);
     const flashing = e.hitFlashTimer > 0;
-    if (e instanceof Player) {
+    if (typeof e.getSprite === 'function') {
       const flip = e.facing < 0;
       if (flashing) {
         drawSpriteSilhouette(ctx, e.getSprite(), pos.x - e.w / 2, pos.y - e.h, flip, '#ffffff');
@@ -122,7 +129,7 @@ function render() {
         drawSprite(ctx, e.getSprite(), pos.x - e.w / 2, pos.y - e.h, flip);
       }
     } else {
-      // TrainingDummy: simple placeholder box until enemies exist (Commit 13).
+      // TrainingDummy: simple placeholder box (no sprite of its own).
       ctx.fillStyle = flashing ? '#ffffff' : '#9040a8';
       ctx.fillRect(pos.x - e.w / 2, pos.y - e.h, e.w, e.h);
     }
@@ -131,8 +138,8 @@ function render() {
   if (debugBoxes) {
     for (const e of entities) {
       drawBox(ctx, getHurtbox(e), camera, FLOOR.TOP, '#4ca832');
-      if (e instanceof Player && e.hitboxActive) {
-        drawBox(ctx, getAttackHitbox(e, e.stats.reach), camera, FLOOR.TOP, '#d03030');
+      if (e.hitboxActive) {
+        drawBox(ctx, getAttackHitbox(e, getReach(e)), camera, FLOOR.TOP, '#d03030');
       }
     }
   }
@@ -143,6 +150,7 @@ function render() {
   ctx.fillStyle = '#f0c090';
   ctx.fillText(`Dummy1 HP: ${dummy.hp} (hits: ${dummy.hitCount})`, 4, 40);
   ctx.fillText(`Dummy2 HP: ${dummy2.hp} (hits: ${dummy2.hitCount})`, 4, 50);
+  ctx.fillText(`Grunt HP: ${grunt.hp}/${grunt.maxHp} state: ${grunt.aiState}`, 4, 60);
 
   renderInputDebug();
   ctx.restore();

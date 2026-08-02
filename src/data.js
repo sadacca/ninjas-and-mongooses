@@ -210,3 +210,17 @@ export const FEEL = {
 
   ENEMY_TELEGRAPH_MIN_FRAMES: 12,
 };
+
+// Generic enemy AI timing (§3 Commit 13): idle -> approach -> windup ->
+// attack -> recover, shared by every enemy type. Per-type numbers (hp,
+// speed, damage) live on ENEMIES above.
+export const ENEMY_AI = {
+  ATTACK_RANGE_X: 20, // px, x-distance at which an enemy stops approaching
+  ATTACK_RANGE_Z: 10, // z-distance tolerance for the same check
+  WINDUP_FRAMES: FEEL.ENEMY_TELEGRAPH_MIN_FRAMES, // 12: visible pose change before the hit
+  ATTACK_ACTIVE_START_FRAME: 2,
+  ATTACK_ACTIVE_END_FRAME: 5,
+  ATTACK_GAP_FRAMES: 8,  // gap between hits within a multi-hit combo
+  RECOVER_FRAMES: 30,
+  REACH: 16,
+};
