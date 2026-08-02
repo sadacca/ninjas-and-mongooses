@@ -74,7 +74,10 @@ let spawnQueue = [];
 let stageIndex = 0;
 let waveIndex = 0;
 let lockedWaveEnemies = [];
-let currentBoss = null; // set once a stage's boss spawns; drives the boss HUD (§3 Commit 24)
+// Every currently-active boss entity for this stage's fight — length 1 for
+// every boss except Twin Vipers (§3 Commit 29), which is 2 linked entities
+// fought at once. Drives the boss HUD (§3 Commit 24) and the defeat check.
+let currentBossGroup = [];
 let bossTriggered = false;
 let spawnCounter = 0;
 
@@ -88,7 +91,7 @@ window.__game = {
   get camera() { return camera; },
   get stage() { return stage; },
   get waveIndex() { return waveIndex; },
-  get currentBoss() { return currentBoss; },
+  get currentBossGroup() { return currentBossGroup; },
 };
 
 let debugBoxes = false;
@@ -109,7 +112,7 @@ function loadStage(idx) {
   camera = { x: 0 };
   waveIndex = 0;
   lockedWaveEnemies = [];
-  currentBoss = null;
+  currentBossGroup = [];
   bossTriggered = false;
   spawnQueue = [];
   spawnCounter = 0;
@@ -274,10 +277,10 @@ function updateSpawns() {
 // through the MAX_ACTIVE spawn manager (which is for ambient encounters).
 function updateWaveDirector() {
   if (stage.arenaLocked) {
-    if (currentBoss) {
-      if (!currentBoss.alive) {
+    if (currentBossGroup.length > 0) {
+      if (currentBossGroup.every((b) => !b.alive)) {
         unlockCamera(stage);
-        currentBoss = null;
+        currentBossGroup = [];
         // Boss down: either the next stage's Stage Clear banner, or, if
         // this was the last stage in STAGES, Victory (§3 Commit 27).
         if (stageIndex + 1 >= STAGES.length) {
@@ -305,13 +308,24 @@ function updateWaveDirector() {
     if (stage.boss && !bossTriggered && leadX >= stage.boss.at) {
       bossTriggered = true;
       lockCamera(stage, camera);
-      currentBoss = createEnemy(stage.boss.typeId, {
-        x: camera.x + SCREEN.W - 40,
-        z: 24,
-        facing: -1,
-        orbitSlot: nextFreeOrbitSlot(),
-      });
-      entities.push(currentBoss);
+      if (stage.boss.typeId === 'twinVipers') {
+        // Two linked entities fought at once (§3 Commit 29) rather than one.
+        const a = createEnemy('twinVipers', { x: camera.x + SCREEN.W - 60, z: 16, facing: -1, orbitSlot: nextFreeOrbitSlot() });
+        const b = createEnemy('twinVipers', { x: camera.x + SCREEN.W - 30, z: 32, facing: -1, orbitSlot: nextFreeOrbitSlot() });
+        a.partner = b;
+        b.partner = a;
+        currentBossGroup = [a, b];
+        entities.push(a, b);
+      } else {
+        const boss = createEnemy(stage.boss.typeId, {
+          x: camera.x + SCREEN.W - 40,
+          z: 24,
+          facing: -1,
+          orbitSlot: nextFreeOrbitSlot(),
+        });
+        currentBossGroup = [boss];
+        entities.push(boss);
+      }
       audio.sfxBossRoar();
     }
     return;
@@ -573,27 +587,32 @@ function renderInputDebug() {
 
 // Boss health bar + name plate at the top of the screen, with an entrance
 // pause while the boss is still in its 'entrance' state (§3 Commit 24).
-function drawBossHealthBar(boss) {
+// Takes the whole boss group so Twin Vipers (§3 Commit 29, two entities)
+// shows one combined bar rather than only tracking one of the pair.
+function drawBossHealthBar(bossGroup) {
   const barX = 40;
   const barY = 2;
   const barW = SCREEN.W - 80;
   const barH = 8;
 
+  const hp = bossGroup.reduce((sum, b) => sum + Math.max(0, b.hp), 0);
+  const maxHp = bossGroup.reduce((sum, b) => sum + b.maxHp, 0);
+
   ctx.fillStyle = '#000000';
   ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
   ctx.fillStyle = '#3a0a0a';
   ctx.fillRect(barX, barY, barW, barH);
-  const pct = Math.max(0, boss.hp / boss.maxHp);
+  const pct = maxHp > 0 ? Math.max(0, hp / maxHp) : 0;
   ctx.fillStyle = '#d03030';
   ctx.fillRect(barX, barY, barW * pct, barH);
 
   ctx.font = '8px monospace';
   ctx.fillStyle = '#f4f4f4';
   ctx.textAlign = 'center';
-  ctx.fillText(boss.name.toUpperCase(), SCREEN.W / 2, barY + barH + 9);
+  ctx.fillText(bossGroup[0].name.toUpperCase(), SCREEN.W / 2, barY + barH + 9);
   ctx.textAlign = 'left';
 
-  if (boss.aiState === 'entrance') {
+  if (bossGroup.some((b) => b.aiState === 'entrance')) {
     ctx.fillStyle = '#f8d848';
     ctx.textAlign = 'center';
     ctx.fillText('WARNING', SCREEN.W / 2, FLOOR.TOP / 2);
@@ -630,7 +649,7 @@ function renderGameplayWorld() {
     }
   }
 
-  if (currentBoss) drawBossHealthBar(currentBoss);
+  if (currentBossGroup.length > 0) drawBossHealthBar(currentBossGroup);
   drawHud(ctx, player1, player2);
 
   // Internal diagnostics (FPS, spawn/wave state, raw input state) stay

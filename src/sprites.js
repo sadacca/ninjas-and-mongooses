@@ -613,6 +613,74 @@ export const FANG_HURT = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 2, 
 export const FANG_KNOCKDOWN = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 0, armPose: 'idle', crouch: 3 }), 2, 2);
 export const FANG_GETUP = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 2, armPose: 'idle', crouch: 2 }), 2, 2);
 
+// --- Twin Vipers (Stage 2 boss) — 16x24, regular-enemy scale (§3 Commit 29)-
+// Deliberately NOT scaled up like the other bosses: the fight is two of
+// these fighting in sync, not one giant beast.
+
+const VIPER_BODY = { bodyColor: 'b', bodyDark: 'k', skin: 'c', accent: 'c' };
+
+export const VIPER_IDLE = [
+  buildHumanoid({ ...VIPER_BODY, legPhase: 0, armPose: 'idle' }),
+  buildHumanoid({ ...VIPER_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+];
+export const VIPER_WALK = [
+  buildHumanoid({ ...VIPER_BODY, legPhase: 1, armPose: 'walk' }),
+  buildHumanoid({ ...VIPER_BODY, legPhase: 2, armPose: 'walk' }),
+  buildHumanoid({ ...VIPER_BODY, legPhase: 3, armPose: 'walk' }),
+  buildHumanoid({ ...VIPER_BODY, legPhase: 2, armPose: 'walk' }),
+];
+export const VIPER_WINDUP = buildHumanoid({ ...VIPER_BODY, legPhase: 0, armPose: 'block' });
+export const VIPER_ATTACK = buildHumanoid({ ...VIPER_BODY, legPhase: 1, armPose: 'attack2' });
+export const VIPER_HURT = buildHumanoid({ ...VIPER_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const VIPER_KNOCKDOWN = buildHumanoid({ ...VIPER_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const VIPER_GETUP = buildHumanoid({ ...VIPER_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+
+// --- Naga Priestess (Stage 3 boss) — 32x48 (§3 Commit 29) ------------------
+// A pure spellcaster: no melee state at all, just cast poses for her curse
+// bolt and the repeated summons.
+
+const NAGA_BODY = { bodyColor: 'p', bodyDark: 'k', skin: 'G', accent: 'y' };
+
+export const NAGA_IDLE = [
+  scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 0, armPose: 'cast' }), 2, 2),
+  scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 0, armPose: 'cast', crouch: 1 }), 2, 2),
+];
+export const NAGA_WALK = [
+  scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 1, armPose: 'cast' }), 2, 2),
+  scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 2, armPose: 'cast' }), 2, 2),
+  scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 3, armPose: 'cast' }), 2, 2),
+  scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 2, armPose: 'cast' }), 2, 2),
+];
+export const NAGA_WINDUP = scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 0, armPose: 'cast', crouch: 1 }), 2, 2);
+export const NAGA_ATTACK = scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 0, armPose: 'attack3' }), 2, 2);
+export const NAGA_HURT = scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 2, armPose: 'block', crouch: 1 }), 2, 2);
+export const NAGA_KNOCKDOWN = scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 0, armPose: 'idle', crouch: 3 }), 2, 2);
+export const NAGA_GETUP = scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 2, armPose: 'idle', crouch: 2 }), 2, 2);
+
+// --- General Ouroboros (Stage 4 boss, final) — 32x48 (§3 Commit 29) --------
+// Phase 2 (below 50% HP) unlocks Coil Slam, drawn in a brighter accent color
+// so the phase change reads visually, not just mechanically.
+
+const OURO_BODY = { bodyColor: 'r', bodyDark: 'k', skin: 'o', accent: 'o' };
+const OURO_BODY_ENRAGED = { ...OURO_BODY, accent: 'y' };
+
+export const OURO_IDLE = [
+  scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 0, armPose: 'idle' }), 2, 2),
+  scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }), 2, 2),
+];
+export const OURO_WALK = [
+  scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 1, armPose: 'walk' }), 2, 2),
+  scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 2, armPose: 'walk' }), 2, 2),
+  scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 3, armPose: 'walk' }), 2, 2),
+  scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 2, armPose: 'walk' }), 2, 2),
+];
+export const OURO_TELEGRAPH = scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 0, armPose: 'block' }), 2, 2);
+export const OURO_ATTACK = scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 1, armPose: 'attack3' }), 2, 2);
+export const OURO_COILSLAM = scaleSprite(buildHumanoid({ ...OURO_BODY_ENRAGED, legPhase: 0, armPose: 'attack3', crouch: 2 }), 2, 2);
+export const OURO_HURT = scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 2, armPose: 'block', crouch: 1 }), 2, 2);
+export const OURO_KNOCKDOWN = scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 0, armPose: 'idle', crouch: 3 }), 2, 2);
+export const OURO_GETUP = scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 2, armPose: 'idle', crouch: 2 }), 2, 2);
+
 // --- Breakables and pickups (§3 Commit 23) ----------------------------------
 
 export const CRATE = [

@@ -37,7 +37,19 @@ export function getHurtbox(entity) {
 const HITBOX_DEPTH = 14;
 
 // The attacking volume projected in front of an attacker, sized by reach.
+// Special case: General Ouroboros's Coil Slam (§3 Commit 29) is the one
+// attack in the game that isn't facing-projected — it hits all around him.
 export function getAttackHitbox(attacker, reach) {
+  if (attacker.state === 'coilslam') {
+    return {
+      x: attacker.x - reach,
+      y: attacker.y,
+      z: attacker.z - HITBOX_DEPTH,
+      w: reach * 2,
+      h: attacker.h,
+      d: HITBOX_DEPTH * 2,
+    };
+  }
   const x = attacker.facing > 0 ? attacker.x : attacker.x - reach;
   return {
     x,

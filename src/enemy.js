@@ -17,6 +17,9 @@ import {
   COBRA_IDLE, COBRA_WALK, COBRA_WINDUP, COBRA_ATTACK, COBRA_HURT, COBRA_KNOCKDOWN, COBRA_GETUP,
   MAMBA_IDLE, MAMBA_WALK, MAMBA_WINDUP, MAMBA_ATTACK, MAMBA_BLOCK, MAMBA_HURT, MAMBA_KNOCKDOWN, MAMBA_GETUP,
   FANG_IDLE, FANG_WALK, FANG_TELEGRAPH, FANG_CHARGE, FANG_GROUNDPOUND, FANG_HURT, FANG_KNOCKDOWN, FANG_GETUP,
+  VIPER_IDLE, VIPER_WALK, VIPER_WINDUP, VIPER_ATTACK, VIPER_HURT, VIPER_KNOCKDOWN, VIPER_GETUP,
+  NAGA_IDLE, NAGA_WALK, NAGA_WINDUP, NAGA_ATTACK, NAGA_HURT, NAGA_KNOCKDOWN, NAGA_GETUP,
+  OURO_IDLE, OURO_WALK, OURO_TELEGRAPH, OURO_ATTACK, OURO_COILSLAM, OURO_HURT, OURO_KNOCKDOWN, OURO_GETUP,
   VENOM_GLOB,
 } from './sprites.js';
 
@@ -81,6 +84,34 @@ const SPRITE_SETS = {
     hurt: [FANG_HURT],
     knockdown: [FANG_KNOCKDOWN],
     getup: [FANG_GETUP],
+  },
+  twinVipers: {
+    idle: VIPER_IDLE,
+    walk: VIPER_WALK,
+    windup: [VIPER_WINDUP],
+    attack: [VIPER_ATTACK],
+    hurt: [VIPER_HURT],
+    knockdown: [VIPER_KNOCKDOWN],
+    getup: [VIPER_GETUP],
+  },
+  nagaPriestess: {
+    idle: NAGA_IDLE,
+    walk: NAGA_WALK,
+    windup: [NAGA_WINDUP],
+    attack: [NAGA_ATTACK],
+    hurt: [NAGA_HURT],
+    knockdown: [NAGA_KNOCKDOWN],
+    getup: [NAGA_GETUP],
+  },
+  generalOuroboros: {
+    idle: OURO_IDLE,
+    walk: OURO_WALK,
+    telegraph: [OURO_TELEGRAPH],
+    attack: [OURO_ATTACK],
+    coilslam: [OURO_COILSLAM],
+    hurt: [OURO_HURT],
+    knockdown: [OURO_KNOCKDOWN],
+    getup: [OURO_GETUP],
   },
 };
 
@@ -698,6 +729,349 @@ export class FangBoss extends Enemy {
   }
 }
 
+// --- Twin Vipers: Stage 2 boss, two of these fighting in sync -------------
+// (§1.6, §3 Commit 29). Regular enemy scale/AI (approach/windup/attack/
+// recover all inherited from Enemy) — the only override is doApproach,
+// which makes whichever viper reaches range first lead the telegraph while
+// the other joins the same windup/attack the instant it's also in range,
+// rather than each attacking on its own separate clock.
+
+export class TwinViperBoss extends Enemy {
+  constructor(opts = {}) {
+    super('twinVipers', { ...opts, cfg: BOSSES.twinVipers, w: 16, h: 24 });
+    this.isBoss = true;
+    this.name = BOSSES.twinVipers.name;
+    this.aiState = 'entrance';
+    this.aiTimer = 0;
+    this.partner = null; // linked by main.js right after both are spawned
+  }
+
+  updateBehavior(dt) {
+    if (!this.alive) {
+      this.state = 'dead';
+      this.vx = 0;
+      this.vz = 0;
+      this.deathTimer++;
+      return;
+    }
+
+    if (this.aiState === 'entrance') {
+      this.aiTimer++;
+      this.vx = 0;
+      this.vz = 0;
+      this.state = 'idle';
+      if (this.aiTimer >= BOSS_ENTRANCE_FRAMES) {
+        this.aiState = 'approach';
+        this.aiTimer = 0;
+      }
+      return;
+    }
+
+    if (!this.target || !this.target.alive) {
+      this.vx = 0;
+      this.vz = 0;
+      this.state = 'idle';
+      return;
+    }
+
+    const handler = this[`do${capitalize(this.aiState)}`];
+    if (handler) handler.call(this);
+    else this.aiState = 'approach';
+  }
+
+  doApproach() {
+    const dx = this.target.x - this.x;
+    const dz = this.target.z - this.z;
+    if (dx !== 0) this.facing = dx > 0 ? 1 : -1;
+
+    const inRangeX = Math.abs(dx) <= ENEMY_AI.ATTACK_RANGE_X;
+    const inRangeZ = Math.abs(dz) <= ENEMY_AI.ATTACK_RANGE_Z;
+    if (inRangeX && inRangeZ) {
+      this.vx = 0;
+      this.vz = 0;
+      // Fight in sync: join the partner's telegraph/strike already in
+      // progress rather than starting a separate one.
+      if (this.partner && this.partner.alive && (this.partner.aiState === 'windup' || this.partner.aiState === 'attack')) {
+        this.aiState = this.partner.aiState;
+        this.aiTimer = this.partner.aiTimer;
+        this.state = this.partner.aiState;
+        this.hitTargets.clear();
+        return;
+      }
+      this.aiState = 'windup';
+      this.aiTimer = 0;
+      this.state = 'windup';
+      return;
+    }
+    this.vx = inRangeX ? 0 : Math.sign(dx) * this.speed;
+    this.vz = inRangeZ ? 0 : Math.sign(dz) * this.speed;
+    this.state = 'walk';
+  }
+}
+
+// --- Naga Priestess: Stage 3 boss, repeated summons + curse bolt ----------
+// (§1.6, §3 Commit 29). Pure spellcaster — never melees, just kites and
+// fires a projectile on a timer, and summons 2 Viper Grunts every 25% of
+// her max HP lost (not just once, unlike Fang).
+
+export class NagaPriestessBoss extends Enemy {
+  constructor(opts = {}) {
+    super('nagaPriestess', { ...opts, cfg: BOSSES.nagaPriestess, w: 32, h: 48 });
+    this.isBoss = true;
+    this.name = BOSSES.nagaPriestess.name;
+    this.aiState = 'entrance';
+    this.aiTimer = 0;
+    this.boltTimer = 0;
+    this.summonedThresholds = new Set();
+    this.pendingSummons = []; // drained by main.js into real Enemy instances
+  }
+
+  updateBehavior(dt) {
+    if (!this.alive) {
+      this.state = 'dead';
+      this.vx = 0;
+      this.vz = 0;
+      this.deathTimer++;
+      return;
+    }
+
+    if (this.aiState === 'entrance') {
+      this.aiTimer++;
+      this.vx = 0;
+      this.vz = 0;
+      this.state = 'idle';
+      if (this.aiTimer >= BOSS_ENTRANCE_FRAMES) {
+        this.aiState = 'approach';
+        this.aiTimer = 0;
+      }
+      return;
+    }
+
+    for (const threshold of BOSSES.nagaPriestess.summonThresholds) {
+      if (!this.summonedThresholds.has(threshold) && this.hp <= this.maxHp * threshold) {
+        this.summonedThresholds.add(threshold);
+        for (let i = 0; i < BOSSES.nagaPriestess.summonCount; i++) {
+          this.pendingSummons.push({
+            typeId: BOSSES.nagaPriestess.summonType,
+            hpFraction: BOSSES.nagaPriestess.summonHpFraction,
+          });
+        }
+      }
+    }
+
+    if (!this.target || !this.target.alive) {
+      this.vx = 0;
+      this.vz = 0;
+      this.state = 'idle';
+      return;
+    }
+
+    const handler = this[`do${capitalize(this.aiState)}`];
+    if (handler) handler.call(this);
+    else this.aiState = 'approach';
+  }
+
+  doApproach() {
+    const dx = this.target.x - this.x;
+    const dz = this.target.z - this.z;
+    if (dx !== 0) this.facing = dx > 0 ? 1 : -1;
+
+    this.boltTimer++;
+    if (this.boltTimer >= BOSSES.nagaPriestess.boltIntervalFrames) {
+      this.vx = 0;
+      this.vz = 0;
+      this.aiState = 'windup';
+      this.aiTimer = 0;
+      this.state = 'windup';
+      this.boltTimer = 0;
+      return;
+    }
+
+    const inRangeX = Math.abs(dx) <= ENEMY_AI.ATTACK_RANGE_X + 10;
+    const inRangeZ = Math.abs(dz) <= ENEMY_AI.ATTACK_RANGE_Z;
+    this.vx = inRangeX ? 0 : Math.sign(dx) * this.speed;
+    this.vz = inRangeZ ? 0 : Math.sign(dz) * this.speed;
+    this.state = 'walk';
+  }
+
+  doWindup() {
+    this.aiTimer++;
+    this.state = 'windup';
+    if (this.aiTimer >= ENEMY_AI.WINDUP_FRAMES) {
+      this.fireBolt();
+      this.aiState = 'attack';
+      this.aiTimer = 0;
+      this.state = 'attack';
+    }
+  }
+
+  doAttack() {
+    this.aiTimer++;
+    this.state = 'attack';
+    if (this.aiTimer >= 10) {
+      this.aiState = 'recover';
+      this.aiTimer = 0;
+      this.state = 'recover';
+    }
+  }
+
+  doRecover() {
+    this.aiTimer++;
+    this.vx = 0;
+    this.vz = 0;
+    this.state = 'recover';
+    if (this.aiTimer >= ENEMY_AI.RECOVER_FRAMES) {
+      this.aiState = 'approach';
+      this.aiTimer = 0;
+    }
+  }
+
+  fireBolt() {
+    const dir = this.facing;
+    this.pendingProjectiles.push({
+      x: this.x + dir * (this.w / 2),
+      y: this.y + this.h / 2,
+      z: this.z,
+      vx: dir * BOSSES.nagaPriestess.boltSpeed,
+      vz: 0,
+      damage: BOSSES.nagaPriestess.boltDamage,
+      sprite: VENOM_GLOB,
+      lifeFrames: PROJECTILE.LIFE_FRAMES,
+    });
+  }
+}
+
+// --- General Ouroboros: Stage 4 (final) boss, a real two-phase fight -----
+// (§1.6, §3 Commit 29). Phase 2 triggers once at 50% HP: permanently faster,
+// and unlocks Coil Slam — an omnidirectional unblockable AOE (combat.js's
+// getAttackHitbox special-cases `state === 'coilslam'`), the only attack in
+// the game that isn't projected off the attacker's facing.
+
+export class GeneralOuroborosBoss extends Enemy {
+  constructor(opts = {}) {
+    super('generalOuroboros', { ...opts, cfg: BOSSES.generalOuroboros, w: 32, h: 48 });
+    this.isBoss = true;
+    this.name = BOSSES.generalOuroboros.name;
+    this.aiState = 'entrance';
+    this.aiTimer = 0;
+    this.phase = 1;
+    this.baseSpeed = BOSSES.generalOuroboros.speed;
+    this.chosenMove = null;
+  }
+
+  updateBehavior(dt) {
+    if (!this.alive) {
+      this.state = 'dead';
+      this.vx = 0;
+      this.vz = 0;
+      this.deathTimer++;
+      return;
+    }
+
+    if (this.phase === 1 && this.hp <= this.maxHp * BOSSES.generalOuroboros.phase2HpFraction) {
+      this.phase = 2;
+      this.speed = this.baseSpeed * BOSSES.generalOuroboros.phase2SpeedMult;
+    }
+
+    if (this.aiState === 'entrance') {
+      this.aiTimer++;
+      this.vx = 0;
+      this.vz = 0;
+      this.state = 'idle';
+      if (this.aiTimer >= BOSS_ENTRANCE_FRAMES) {
+        this.aiState = 'approach';
+        this.aiTimer = 0;
+      }
+      return;
+    }
+
+    if (!this.target || !this.target.alive) {
+      this.vx = 0;
+      this.vz = 0;
+      this.state = 'idle';
+      return;
+    }
+
+    const handler = this[`do${capitalize(this.aiState)}`];
+    if (handler) handler.call(this);
+    else this.aiState = 'approach';
+  }
+
+  doApproach() {
+    const dx = this.target.x - this.x;
+    const dz = this.target.z - this.z;
+    if (dx !== 0) this.facing = dx > 0 ? 1 : -1;
+
+    const inRangeX = Math.abs(dx) <= ENEMY_AI.ATTACK_RANGE_X + 10;
+    const inRangeZ = Math.abs(dz) <= ENEMY_AI.ATTACK_RANGE_Z;
+    if (inRangeX && inRangeZ) {
+      this.vx = 0;
+      this.vz = 0;
+      this.chosenMove = this.phase === 2 && Math.random() < 0.5 ? 'coilslam' : 'attack';
+      this.aiState = 'telegraph';
+      this.aiTimer = 0;
+      this.state = 'telegraph';
+      return;
+    }
+    this.vx = inRangeX ? 0 : Math.sign(dx) * this.speed;
+    this.vz = inRangeZ ? 0 : Math.sign(dz) * this.speed;
+    this.state = 'walk';
+  }
+
+  doTelegraph() {
+    this.aiTimer++;
+    this.state = 'telegraph';
+    const frames = this.chosenMove === 'coilslam'
+      ? BOSSES.generalOuroboros.coilSlamTelegraphFrames
+      : ENEMY_AI.WINDUP_FRAMES;
+    if (this.aiTimer >= frames) {
+      this.aiState = this.chosenMove;
+      this.aiTimer = 0;
+      this.hitTargets.clear();
+      this.state = this.chosenMove;
+    }
+  }
+
+  doAttack() {
+    this.aiTimer++;
+    this.state = 'attack';
+    this.hitboxActive = this.aiTimer >= 2 && this.aiTimer <= 5;
+    this.attackDamage = this.cfg.damagePerHit;
+    this.attackKnocksDown = false;
+    if (this.aiTimer >= 14) {
+      this.aiState = 'recover';
+      this.aiTimer = 0;
+      this.hitboxActive = false;
+      this.state = 'recover';
+    }
+  }
+
+  doCoilslam() {
+    this.aiTimer++;
+    this.state = 'coilslam';
+    this.hitboxActive = this.aiTimer <= 10;
+    this.attackDamage = BOSSES.generalOuroboros.coilSlamDamage;
+    this.attackKnocksDown = true;
+    if (this.aiTimer >= 26) {
+      this.aiState = 'recover';
+      this.aiTimer = 0;
+      this.hitboxActive = false;
+      this.state = 'recover';
+    }
+  }
+
+  doRecover() {
+    this.aiTimer++;
+    this.vx = 0;
+    this.vz = 0;
+    this.state = 'recover';
+    if (this.aiTimer >= ENEMY_AI.RECOVER_FRAMES) {
+      this.aiState = 'approach';
+      this.aiTimer = 0;
+    }
+  }
+}
+
 // Picks the right Enemy subclass for a type ID; every spawn should go
 // through this rather than `new Enemy(...)` directly once a type has its
 // own subclass.
@@ -707,6 +1081,9 @@ export function createEnemy(typeId, opts = {}) {
   if (typeId === 'spittingCobra') return new SpittingCobraEnemy(opts);
   if (typeId === 'mambaNinja') return new MambaNinjaEnemy(opts);
   if (typeId === 'fang') return new FangBoss(opts);
+  if (typeId === 'twinVipers') return new TwinViperBoss(opts);
+  if (typeId === 'nagaPriestess') return new NagaPriestessBoss(opts);
+  if (typeId === 'generalOuroboros') return new GeneralOuroborosBoss(opts);
   return new Enemy(typeId, opts);
 }
 

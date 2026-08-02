@@ -228,6 +228,52 @@ export const BOSSES = {
     summonType: 'viperGrunt',
     summonHpFraction2: 0.5,         // summoned grunts spawn at 50% HP
   },
+
+  // Stage 2 boss (§1.6, §3 Commit 29): two regular-sized enemies that fight
+  // in sync — whichever gets in range first leads the telegraph/strike, the
+  // other joins the instant it's also in range (see enemy.js's TwinViperBoss).
+  twinVipers: {
+    id: 'twinVipers',
+    name: 'Twin Vipers',
+    hp: 110, // each, independently
+    speed: 1.3,
+    damagePerHit: 6,
+    comboHits: 2,
+    points: 2500,
+  },
+
+  // Stage 3 boss: summons repeatedly (every 25% max HP lost, not just once
+  // like Fang) and fights entirely at range with a curse bolt.
+  nagaPriestess: {
+    id: 'nagaPriestess',
+    name: 'Naga Priestess',
+    hp: 220,
+    speed: 0.8,
+    boltDamage: 10,
+    boltSpeed: 3,
+    boltIntervalFrames: 100,
+    summonThresholds: [0.75, 0.5, 0.25],
+    summonCount: 2,
+    summonType: 'viperGrunt',
+    summonHpFraction: 0.5,
+    points: 3500,
+  },
+
+  // Stage 4 (final) boss: a real two-phase fight — phase 2 kicks in at 50%
+  // HP with a speed boost and Coil Slam, an omnidirectional unblockable AOE
+  // no earlier attack in the game uses (every other attack is frontal-only).
+  generalOuroboros: {
+    id: 'generalOuroboros',
+    name: 'General Ouroboros',
+    hp: 300,
+    speed: 0.8,
+    damagePerHit: 10,
+    points: 5000,
+    phase2HpFraction: 0.5,
+    phase2SpeedMult: 1.6,
+    coilSlamDamage: 22,
+    coilSlamTelegraphFrames: 22,
+  },
 };
 
 export const BOSS_ENTRANCE_FRAMES = 90; // camera-locked pause before the fight starts
