@@ -47,7 +47,7 @@ function resolveCombat() {
     const newlyHit = resolveHits(hitbox, targets, attacker.hitTargets);
     for (const target of newlyHit) {
       attacker.hitTargets.add(target);
-      applyHit(target, attacker, attacker.currentAttackDamage(), { finisher: attacker.comboStep === 3 });
+      applyHit(target, attacker, attacker.currentAttackDamage(), { finisher: attacker.attackKnocksDown });
     }
   }
 }

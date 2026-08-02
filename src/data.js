@@ -39,6 +39,19 @@ export const ATTACK = {
   ACTIVE_END_FRAME: 7,
 };
 
+// Jump attack, dash, and dash attack (§3 Commit 11).
+export const SPECIAL_MOVES = {
+  JUMP_ATTACK_DAMAGE: 14,
+  JUMP_ATTACK_ACTIVE_START_FRAME: 3, // active from this frame until landing
+
+  DASH_TRIGGER_WINDOW_FRAMES: 15, // max gap between taps to count as a double-tap
+  DASH_DURATION_FRAMES: 20,
+  DASH_SPEED_MULT: 2.5,
+
+  DASH_ATTACK_DAMAGE: 15,
+  DASH_ATTACK_DURATION_FRAMES: 14,
+};
+
 // Hit reactions (§2 Commit 10): knockback impulses and hitstun timing.
 export const KNOCKBACK = {
   NORMAL_SPEED: 3,          // px/frame, initial push on a non-finisher hit
