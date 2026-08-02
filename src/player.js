@@ -3,12 +3,13 @@
 // Commit 11: jump attack, dash, dash attack.
 
 import { Entity } from './entity.js';
-import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES } from './data.js';
+import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES, GRAB } from './data.js';
 import { isDown, justPressed, isBuffered, consumeBuffered } from './input.js';
+import { getAttackHitbox, getHurtbox, boxesOverlap } from './combat.js';
 import {
   KAGE_IDLE, KAGE_WALK, KAGE_JUMP_RISE, KAGE_JUMP_FALL, KAGE_LAND,
   KAGE_ATTACK1, KAGE_ATTACK2, KAGE_ATTACK3, KAGE_JUMP_ATTACK,
-  KAGE_DASH, KAGE_DASH_ATTACK,
+  KAGE_DASH, KAGE_DASH_ATTACK, KAGE_GRAB,
   KAGE_HURT, KAGE_KNOCKDOWN, KAGE_GETUP,
 } from './sprites.js';
 
@@ -29,6 +30,7 @@ const SPRITE_SETS = {
     jumpAttack: [KAGE_JUMP_ATTACK],
     dash: [KAGE_DASH],
     dashAttack: [KAGE_DASH_ATTACK],
+    grab: [KAGE_GRAB],
     hurt: [KAGE_HURT],
     knockdown: [KAGE_KNOCKDOWN],
     getup: [KAGE_GETUP],
@@ -76,15 +78,138 @@ export class Player extends Entity {
     this.dashTimer = 0;
     this.frameCounter = 0;
     this.lastTapFrame = { left: -9999, right: -9999 };
+
+    // Grab state.
+    this.grabbing = null;
+    this.grabKneeCount = 0;
+    this.grabActionCooldown = 0;
   }
 
   // Called by Entity.update() only when not frozen (hitstop), hitstunned, or
   // knocked down — those shared reactions live in entity.js.
   updateBehavior(dt) {
     this.frameCounter++;
+    if (this.grabbing) {
+      this.updateGrabbing();
+      return;
+    }
     this.handleAttack();
     this.handleDash();
     this.readMovementInput();
+    this.tryStartGrab();
+  }
+
+  // Called by main.js with the full entity list each frame, before combat
+  // resolution, so grabbing can see everyone currently on screen.
+  setGrabCandidates(entities) {
+    this._grabCandidates = entities;
+  }
+
+  // Walking into a non-attacking, non-knocked-down, alive target grabs it
+  // (§3 Commit 12). Only tried while walking and free to act.
+  tryStartGrab() {
+    if (this.attacking || this.dashing || this.airborne || this.landRecoveryTimer > 0) return;
+    if (!this.moving || !this._grabCandidates) return;
+
+    const box = getAttackHitbox(this, GRAB.RANGE);
+    for (const target of this._grabCandidates) {
+      if (target === this) continue;
+      if (!target.alive || target.beingGrabbed || target.knockedDown || target.thrown || target.attacking) continue;
+      if (boxesOverlap(box, getHurtbox(target))) {
+        this.grabbing = target;
+        target.beingGrabbed = true;
+        this.grabKneeCount = 0;
+        this.grabActionCooldown = 0;
+        this.state = 'grab';
+        this.vx = 0;
+        this.vz = 0;
+        return;
+      }
+    }
+  }
+
+  // Per-frame logic while holding a grabbed target (§3 Commit 12).
+  updateGrabbing() {
+    const p = this.playerNum;
+    const target = this.grabbing;
+
+    if (!target || !target.alive) {
+      this.releaseGrab();
+      return;
+    }
+
+    target.x = this.x + this.facing * GRAB.HOLD_DISTANCE;
+    target.z = this.z;
+
+    if (this.grabActionCooldown > 0) this.grabActionCooldown--;
+
+    if (justPressed(p, 'attack') && this.grabActionCooldown <= 0) {
+      // Consume the input buffer too, or this same press "leaks" into
+      // starting a ground combo the instant the grab ends.
+      consumeBuffered(p, 'attack');
+      const dirHeld = isDown(p, 'left') || isDown(p, 'right') || isDown(p, 'up') || isDown(p, 'down');
+      if (dirHeld) {
+        this.throwGrabbedTarget();
+        return;
+      }
+      if (this.grabKneeCount < GRAB.KNEE_MAX_HITS) {
+        this.kneeGrabbedTarget();
+      }
+    }
+
+    let ix = 0;
+    let iz = 0;
+    if (isDown(p, 'left')) ix -= 1;
+    if (isDown(p, 'right')) ix += 1;
+    if (isDown(p, 'up')) iz -= 1;
+    if (isDown(p, 'down')) iz += 1;
+    if (ix !== 0 && iz !== 0) {
+      const inv = Math.SQRT1_2;
+      ix *= inv;
+      iz *= inv;
+    }
+    this.moving = ix !== 0 || iz !== 0;
+    this.vx = ix * this.stats.walkSpeed * GRAB.GRAB_WALK_SPEED_MULT;
+    this.vz = iz * this.stats.walkSpeed * GRAB.GRAB_WALK_SPEED_MULT;
+    // Facing is locked for the duration of the grab (like an attack): the
+    // held direction only selects knee-vs-throw, and a fixed facing keeps
+    // the character's backward/forward throw direction predictable rather
+    // than flipping based on whichever direction key is held.
+
+    this.state = 'grab';
+  }
+
+  kneeGrabbedTarget() {
+    const target = this.grabbing;
+    target.takeDamage(GRAB.KNEE_DAMAGE);
+    target.hitFlashTimer = FEEL.HIT_FLASH_FRAMES;
+    this.grabKneeCount++;
+    this.grabActionCooldown = GRAB.KNEE_COOLDOWN_FRAMES;
+  }
+
+  throwGrabbedTarget() {
+    const target = this.grabbing;
+    const throwCfg = this.stats.grabThrow;
+    const dirSign = throwCfg.dir === 'forward' ? this.facing : -this.facing;
+
+    target.beingGrabbed = false;
+    target.thrown = true;
+    target.thrownBy = this;
+    target.thrownTimer = GRAB.THROW_FRAMES;
+    target.vx = dirSign * (throwCfg.distance / GRAB.THROW_FRAMES);
+    target.vz = 0;
+    target.vy = 0;
+
+    this.grabbing = null;
+    this.grabKneeCount = 0;
+    this.state = 'idle';
+  }
+
+  releaseGrab() {
+    if (this.grabbing) this.grabbing.beingGrabbed = false;
+    this.grabbing = null;
+    this.grabKneeCount = 0;
+    this.state = 'idle';
   }
 
   postPhysics(dt) {

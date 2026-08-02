@@ -31,6 +31,13 @@ export class Entity {
     this.landed = false;     // has the knockdown arc touched the floor yet
     this.getupTimer = 0;
     this.invincible = false; // true during the last frames of getup
+
+    // Grab/throw state, shared by every subclass (§3 Commit 12).
+    this.attacking = false;
+    this.beingGrabbed = false; // held by a grabber; position is driven externally
+    this.thrown = false;
+    this.thrownTimer = 0;
+    this.thrownBy = null;
   }
 
   // Per-frame logic hook for subclasses (input handling, AI). Runs only
@@ -47,7 +54,13 @@ export class Entity {
       return; // fully frozen: no physics, no behavior, no animation
     }
 
-    if (this.knockedDown) {
+    if (this.beingGrabbed) {
+      return; // position/state is driven by the grabber each frame
+    }
+
+    if (this.thrown) {
+      this.updateThrown();
+    } else if (this.knockedDown) {
       this.updateKnockdown();
     } else if (this.hurtTimer > 0) {
       this.updateHurt();
@@ -109,6 +122,25 @@ export class Entity {
       this.invincible = false;
       this.state = 'idle';
     }
+  }
+
+  updateThrown() {
+    this.thrownTimer--;
+    this.state = 'thrown';
+    if (this.thrownTimer <= 0) this.endThrow();
+  }
+
+  // Stops a throw in flight (timer expiry or collision with another entity)
+  // and settles the entity into the shared knockdown/getup recovery.
+  endThrow() {
+    this.thrown = false;
+    this.vx = 0;
+    this.vz = 0;
+    this.vy = 0;
+    this.knockedDown = true;
+    this.landed = true;
+    this.getupTimer = FEEL.KNOCKDOWN_GETUP_FRAMES;
+    this.state = 'knockdown';
   }
 
   // Base damage application. Called by combat.js's applyHit(), which also

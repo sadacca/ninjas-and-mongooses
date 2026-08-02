@@ -52,6 +52,18 @@ export const SPECIAL_MOVES = {
   DASH_ATTACK_DURATION_FRAMES: 14,
 };
 
+// Grab and throw (§3 Commit 12).
+export const GRAB = {
+  RANGE: 18,               // px, how close a walking player must be to grab
+  HOLD_DISTANCE: 12,       // px in front of the grabber the target is held
+  KNEE_DAMAGE: 5,
+  KNEE_MAX_HITS: 3,
+  KNEE_COOLDOWN_FRAMES: 15,
+  THROW_FRAMES: 16,        // frames the throw travel takes to cover grabThrow.distance
+  THROWN_COLLISION_DAMAGE: 10,
+  GRAB_WALK_SPEED_MULT: 0.6, // slower than normal walk while dragging a target
+};
+
 // Hit reactions (§2 Commit 10): knockback impulses and hitstun timing.
 export const KNOCKBACK = {
   NORMAL_SPEED: 3,          // px/frame, initial push on a non-finisher hit

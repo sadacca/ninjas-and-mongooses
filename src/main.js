@@ -5,7 +5,8 @@ import { depthSort, TrainingDummy } from './entity.js';
 import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR } from './data.js';
 import { Player } from './player.js';
 import { drawSprite, drawSpriteSilhouette } from './gfx.js';
-import { getAttackHitbox, getHurtbox, resolveHits, drawBox, applyHit, tickShake, getShakeOffset } from './combat.js';
+import { getAttackHitbox, getHurtbox, boxesOverlap, resolveHits, drawBox, applyHit, tickShake, getShakeOffset } from './combat.js';
+import { GRAB, FEEL } from './data.js';
 
 const camera = { x: 0 };
 
@@ -25,10 +26,14 @@ let fpsDisplay = 0;
 
 const player1 = new Player('kage', 1, { x: 120, z: 24 });
 const dummy = new TrainingDummy({ x: 135, z: 24 });
-const entities = [player1, dummy];
+// Second dummy, further along x, so a throw has something to collide with
+// (Commit 12's "thrown enemies deal 10 dmg to any other enemy they collide
+// with" — there are no real enemies until Commit 13).
+const dummy2 = new TrainingDummy({ x: 90, z: 24 });
+const entities = [player1, dummy, dummy2];
 
 // Exposed for local debugging/inspection only; not used by game logic.
-window.__game = { player1, dummy, entities };
+window.__game = { player1, dummy, dummy2, entities };
 
 let debugBoxes = false;
 window.addEventListener('keydown', (e) => {
@@ -52,12 +57,32 @@ function resolveCombat() {
   }
 }
 
+function resolveThrownCollisions() {
+  for (const thrownEntity of entities) {
+    if (!thrownEntity.thrown) continue;
+    for (const other of entities) {
+      if (other === thrownEntity || other === thrownEntity.thrownBy) continue;
+      if (!other.alive || other.invincible) continue;
+      if (boxesOverlap(getHurtbox(thrownEntity), getHurtbox(other))) {
+        other.takeDamage(GRAB.THROWN_COLLISION_DAMAGE);
+        other.hitFlashTimer = FEEL.HIT_FLASH_FRAMES;
+        thrownEntity.endThrow();
+        break;
+      }
+    }
+  }
+}
+
 function update(dt) {
   // tickInput() ages the buffer and clears justPressed()'s one-frame flag;
   // it must run after entities have had a chance to read this frame's
   // input, not before, or justPressed() would always read false.
+  for (const e of entities) {
+    if (e instanceof Player) e.setGrabCandidates(entities);
+  }
   for (const e of entities) e.update(dt);
   resolveCombat();
+  resolveThrownCollisions();
   tickShake();
   tickInput();
 }
@@ -116,7 +141,8 @@ function render() {
   ctx.fillStyle = '#00ff00';
   ctx.fillText(`FPS: ${fpsDisplay}`, 4, 10);
   ctx.fillStyle = '#f0c090';
-  ctx.fillText(`Dummy HP: ${dummy.hp} (hits: ${dummy.hitCount})`, 4, 40);
+  ctx.fillText(`Dummy1 HP: ${dummy.hp} (hits: ${dummy.hitCount})`, 4, 40);
+  ctx.fillText(`Dummy2 HP: ${dummy2.hp} (hits: ${dummy2.hitCount})`, 4, 50);
 
   renderInputDebug();
   ctx.restore();
