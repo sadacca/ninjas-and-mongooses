@@ -207,60 +207,159 @@ applied equally to Bamboo Forest, Serpent Temple, and The Coil Fortress.
 - Payoff: attacks, projectiles, and impacts read as live/kinetic instead of
   static icons, and the HUD stops looking like debug-overlay rectangles.
 
-### Phase 5 — Double the native pixel budget (proposed, not started)
-**LOE: L (bigger than any phase above — touches gameplay-feel code, not
-just art).** Requested after Phase 1's second size bump still left
-characters feeling short on room for detail; the next lever beyond
-"grow the sprite canvas again" is giving every sprite more raw pixels to
-draw with in the first place.
+### Phase 5 — WORLD_SCALE: decouple resolution from gameplay (migration plan)
+**LOE: L overall, but split into small independently-shippable steps —
+most of them genuinely risk-free.** Step 1 is implemented (see below);
+Steps 2-6 are scoped but not started, each gated on review of the
+previous one.
 
-**Why this is a different kind of change than Phases 0-4.** This codebase
-has no separate "world units" vs. "render pixels" layer — a pixel *is*
-the unit system. `SCREEN.W/H` (256x224), every sprite's canvas, every
-entity's hitbox `w`/`h`, `PHYSICS.GRAVITY`, jump/dash/walk speeds,
-`ATTACK.REACH`, `GRAB_RANGE_X`, `HURTBOX_DEPTH`/`HITBOX_DEPTH` in
-combat.js, the camera clamp math in stage.js, and all 16x16 stage tiles
-are the same pixel-denominated numbers doing double duty as both "how it
-looks" and "how it plays." Doubling resolution without touching the rest
-would make old physics/reach constants read as numerically tiny against
-new, bigger sprites — a jump arc tuned for a 26px-tall Kage looks like a
-hop next to a 52px-tall Kage. So "double the pixels" is really "double
-every pixel-denominated constant in the game," not a sprite-only change.
+**The problem this solves.** This codebase has no separate "world units"
+vs. "render pixels" layer — a pixel *is* the unit system. `SCREEN.W/H`,
+every sprite's canvas, every entity's hitbox `w`/`h`, `PHYSICS.GRAVITY`,
+every movement speed, `ATTACK.REACH`, `GRAB.RANGE`, `HURTBOX_DEPTH`/
+`HITBOX_DEPTH`, stage tile size, and HUD layout are all independent
+hardcoded numbers that happen to agree with each other today. Phase 1's
+two manual size bumps this session are exactly what happens without an
+abstraction: every one of those numbers had to be found and re-derived
+by hand, per resolution change, forever. The goal here is a single
+`WORLD_SCALE` constant that every spatial number in the game derives
+from, so a future resolution change is "change one number, verify,
+ship" instead of another multi-file manual pass.
 
-**Two ways to get there:**
-- **Full 2x rescale (recommended target).** Double `SCREEN.W/H` to
-  512x448, double every sprite's canvas *and* regrow every part's actual
-  dimensions (not padding — same lesson as Phase 1's second pass), double
-  every stage tile to 32x32, double every pixel constant in data.js
-  (`PHYSICS`, `ATTACK`, `GRAB`, `FLOOR`, boss ranges, etc.), double
-  `combat.js`'s hitbox/hurtbox depth constants, double HUD layout
-  constants in hud.js (`PANEL_W`, `PORTRAIT_W/H`, bar positions, `barX`
-  in main.js), and halve the CSS display scale in style.css (currently
-  3x pixel-perfect) so the game still fills the same on-screen size.
-  Preserves gameplay feel exactly (all ratios unchanged) while giving 4x
-  the pixel budget per sprite for real silhouette detail — fingers,
-  facial expression, cloth folds — not just smoother shading.
-- **Render-only upscale (lower value, rejected as the target).**
-  Subdivide each existing logical pixel into a 2x2 block for smoother
-  per-pixel shading, without touching any gameplay constant or the
-  logical sprite grid's part positions. Cheaper and zero gameplay risk,
-  but doesn't add new *silhouette* detail — only smoother shading within
-  shapes that are already fully committed. Since the ask driving Phases
-  0-1 was legibility of shape (ears, snout, hood, tail), not shading
-  smoothness, this path under-delivers on the actual goal.
-- **Payoff (full rescale):** every phase above becomes easier and higher-
-  ceiling — Phase 1's rigs get real limb/finger detail instead of single
-  rects, Phase 2's boss art gets room for actual unique silhouettes
-  instead of `scaleSprite()`, Phase 3's tiles get real texture instead of
-  stripes.
-- **Risk / sequencing note:** this should land as its own isolated
-  effort, not folded into art-polish work — it touches gameplay-feel code
-  directly (hitbox sizes, reach, physics constants), so it needs the same
-  regression pass a feel-tuning change would (debug hitbox overlay from
-  combat.js's `drawBox`, every attack's reach, jump arcs, camera clamping
-  at stage edges) before art work resumes on top of it. Recommended
-  sequencing: after Phase 2 (so boss art isn't redone twice) and before
-  Phase 3 (so tile art is authored once at the final resolution).
+**The key design decision, and why it's simpler than it first looks.**
+Two things could be scaled: (a) gameplay-space numbers (positions,
+hitboxes, physics, reach — everything that determines *where things are
+and how big they are relative to each other*), or (b) pure render
+fidelity (how many actual screen pixels each world-unit occupies). Only
+(a) is worth building, because (b) alone — e.g. a blanket
+`ctx.scale(WORLD_SCALE, WORLD_SCALE)` around the render pass with no
+other changes — just reproduces `scaleSprite()`'s pixel-doubled
+blockiness at the whole-game level, the exact problem Phase 2 rejected
+for Fang. Real detail requires sprite *content* to gain more actual grid
+cells, not just bigger pixels; scaling (a) is what makes that possible
+(bigger canvases with correctly-repositioned parts) without also being
+a form of blockiness by itself. So `WORLD_SCALE` scales gameplay-space
+numbers throughout; render fidelity is a side effect of the canvas
+backing store getting bigger, not a separate mechanism.
+
+**A load-bearing fact that makes this cheaper than it sounds:** the CSS
+layer needs zero changes. `style.css`'s `#game` rule sizes the canvas as
+`min(768px, 96vw, calc(96vh * 8/7))` with `aspect-ratio: 256/224` —
+already responsive to viewport, not tied to the canvas's backing-store
+pixel count, and `image-rendering: pixelated` already guarantees crisp
+nearest-neighbor display at any backing-store size. Since `256/224`
+reduces to `8/7`, that ratio stays exactly correct as long as `SCREEN.W`
+and `SCREEN.H` scale by the same `WORLD_SCALE` factor — which they will.
+(`SCREEN.SCALE: 3` in data.js, for what it's worth, is already dead code
+— grepped zero references anywhere in `src/`. Nothing currently reads it.)
+
+**Step 1 — Introduce the constant, wire only `SCREEN`/canvas. DONE.**
+Added `WORLD_SCALE = 1` to data.js; `SCREEN.W`/`SCREEN.H` are now
+`256 * WORLD_SCALE` / `224 * WORLD_SCALE` instead of literals.
+`main.js`'s `canvas.width = SCREEN.W` / `canvas.height = SCREEN.H` were
+already reading from `SCREEN`, so no other file needed to change. At
+`WORLD_SCALE = 1` this is byte-for-byte identical to before — verified
+by re-running the same browser smoke tests used throughout this session
+(page load, gameplay, HUD, all 4 stages) with no visual diff.
+
+**Step 2 — Convert data.js's spatial constants to `WORLD_SCALE`-derived
+values.** Every field below is a raw pixel or px/frame quantity and
+needs a `× WORLD_SCALE`; everything else in data.js (frame counts, HP,
+damage, probabilities, multipliers, ratios like `CAMERA.*_LAYER_SPEED`
+or `KNOCKBACK.NORMAL_FRICTION`) is resolution-independent and must NOT
+be touched — audited field-by-field so this step doesn't silently
+rescale game balance:
+- `FLOOR.TOP`, `FLOOR.Z_MIN`, `FLOOR.Z_MAX`
+- `PHYSICS.GRAVITY`
+- `SPECIAL.PROJECTILE_SPEED`, `SPECIAL.PROJECTILE_SPREAD_Z`
+- `GRAB.RANGE`, `GRAB.HOLD_DISTANCE`
+- `KNOCKBACK.NORMAL_SPEED`, `KNOCKBACK.FINISHER_PUSH_SPEED`,
+  `KNOCKBACK.FINISHER_KNOCKUP_HEIGHT`
+- `CHARACTERS[*].walkSpeed`, `.reach`, `.jumpHeight`, `.grabThrow.distance`
+- `ENEMIES[*].speed`, `ENEMIES.sidewinder.retreatDistance`
+- `BOSSES[*].speed`
+- `FEEL.SHAKE_FINISHER.px`, `FEEL.SHAKE_SUPER.px`
+- `ENEMY_AI.ATTACK_RANGE_X`, `.ATTACK_RANGE_Z`, `.REACH`,
+  `.CIRCLE_Z_OFFSETS`, `.CIRCLE_X_PADDING`
+- `SIDEWINDER_AI.STRAFE_RADIUS`, `.DASH_TRIGGER_RANGE`, `.RETREAT_DISTANCE`
+- `CONSTRICTOR_AI.GRAB_RANGE_X`
+- `COBRA_AI.PROJECTILE_SPEED`
+- `MAMBA_AI.TELEPORT_DISTANCE`
+- `main.js`'s `getReach()` fallback (`?? 16`)
+
+Land at `WORLD_SCALE = 1` (no-op, verified same as Step 1), so this is
+purely a mechanical/low-risk conversion pass, not a behavior change.
+
+**Step 3 — Entity hitboxes, combat depths, stage tile size and layout.**
+- `entity.js`'s `Entity` default `w`/`h`, `player.js`'s `PLAYER_SIZE`
+  table, `enemy.js`'s base `Enemy` default `w`/`h` and the 4 boss
+  `w`/`h` overrides (Fang/Naga Priestess/General Ouroboros/Twin Vipers).
+- `combat.js`'s `HURTBOX_DEPTH`, `HITBOX_DEPTH`.
+- `stage.js`'s `TILE_SIZE`.
+- **Judgment call, not mechanical:** each stage's `width` (1200) and
+  every wave/breakable/boss `at`/`x`/`z` world coordinate. These
+  determine how much of the stage the (now-bigger) screen reveals at
+  once and when waves trigger — scaling them by `WORLD_SCALE` alongside
+  everything else preserves pacing exactly (the stage grows in lockstep
+  with the screen, so the ratio between them is unchanged); leaving them
+  fixed would let players see further ahead and reach waves "sooner"
+  per unit of walking. Recommend scaling them, but flagging explicitly
+  since it's a design choice, not pure mechanics.
+
+**Step 4 — HUD layout.** `hud.js`'s `PANEL_W`, `PORTRAIT_W`,
+`PORTRAIT_H`, and every hardcoded bar/text position in `drawPanel()`/
+`drawBar()`; `main.js`'s `drawBossHealthBar()` (`barX`/`barY`/`barW`/
+`barH`, nameplate plate dimensions); `scenes.js`'s layout numbers.
+Gotcha to watch for: canvas font sizes (`'8px monospace'` etc.) don't
+scale with anything automatically — they need their own explicit
+`` `${8 * WORLD_SCALE}px monospace` ``, or text stays pixel-sized while
+everything around it grows. Lower-priority, same treatment:
+`particles.js`'s spawn-offset/speed numbers (small enough that a
+mismatch is barely visible if this slips to a later pass).
+
+**Step 5 — Sprite/tile canvas dimensions (parameterize the builders).**
+The part directly relevant to the hand-recomputation done twice this
+session (Phase 1's two size bumps). `paintRect()`/`paintShadedRect()`/
+`clipCorner()`/`outlineSilhouette()` in sprites.js already operate on
+any grid size, so the shared-rig builders (`buildHumanoid`,
+`buildMongoose`, `buildNaga`, `buildConstrictorNaga`, `buildMambaNaga`)
+can have every coordinate wrapped as `scale(n) = Math.round(n *
+WORLD_SCALE)`, scaling whole rects (`x, y, w, h` together) rather than
+re-deriving offsets independently, which preserves adjacency (two rects
+touching at coordinate `k` still touch at `k * WORLD_SCALE`). Same
+treatment for stage tiles (16x16 → `16 * WORLD_SCALE`) and small sprites
+(`SHURIKEN`, `VENOM_GLOB`, `HIT_SPARK`, `DUST_PUFF`). `hud.js`'s
+`drawSpriteRegion()` portrait-crop numbers need updating alongside.
+**What this does *not* solve:** single-pixel details (`clipCorner`
+notches, eye/claw pixel stamps) scale in *position* but not in
+*size* — a 1-pixel eye is still 1 real pixel on a bigger canvas, so the
+first pass at a higher `WORLD_SCALE` will look correct but
+under-detailed, not automatically richer. That's expected: this step
+gets every sprite proportionally correct at the new scale for free;
+turning that extra canvas space into real new detail (multi-pixel eyes,
+finer clipping, the kind of hand-placed claws/spikes Phase 2 added to
+Fang) is manual follow-up polish per character, same as it always would
+be. Boss-specific hand-authored builders (`buildFangBoss`, and any
+future Phase-2-style unique boss art) are explicitly **not** part of
+this auto-scaling — bosses get hand-authored art at their target
+`WORLD_SCALE` by design, same reasoning that rejected `scaleSprite()`
+for Fang in Phase 2.
+
+**Step 6 — Full regression pass, then flip the switch.** Set
+`WORLD_SCALE = 2` (a URL param or local env override makes this easy to
+toggle during testing without committing it) and run the same kind of
+regression a feel-tuning change would need: the F1 debug-hitbox overlay
+(`combat.js`'s `drawBox`, already wired into `main.js`) against every
+attack's reach, jump arcs, camera clamping at stage edges, all 4 stages'
+tile rendering, HUD legibility, boss fights. This is where an actual
+resolution bump would ship, if wanted — everything through Step 5 is
+scaffolding that stays invisible at `WORLD_SCALE = 1`.
+
+**Step 7 (future, beyond migration).** Incrementally hand-refine
+individual sprites/tiles to use the new pixel budget for real detail,
+the same kind of pass Phase 2 did for Fang — applicable to the whole
+roster once Step 6 is live, but as ongoing follow-up polish, not a
+blocking part of the migration itself.
 
 ## Sequencing recommendation
 
@@ -270,11 +369,10 @@ committing to hand-authored silhouette work), then Phase 1 (hero +
 species-accurate animal/serpent rigs), then the remaining med/low-LOE
 phases in ascending order — Phase 4 (juice/FX), Phase 3 (environment art),
 Phase 2 (boss/mid-tier silhouettes) — each verified and committed
-independently before starting the next. Only Phase 5 (native resolution
-doubling) remains, and it's intentionally still just a roadmap proposal:
-its own section spells out why it's a different kind of change (touches
-gameplay-feel constants, not just art) and should be scoped as its own
-isolated effort rather than picked up incidentally.
+independently before starting the next. Phase 5 is now underway as a
+step-by-step migration (Step 1 shipped, Steps 2-6 scoped above) rather
+than a single all-at-once rescale — each step is independently safe to
+land at `WORLD_SCALE = 1` and reviewable before the next one starts.
 
 ## Non-goals
 

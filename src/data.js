@@ -31,9 +31,18 @@
 //    clearly warranted by the evidence gathered above, so none were made —
 //    forcing a number to move without a concrete reason would be as likely
 //    to hurt balance as help it.
+// Single source of truth for the game's world-space resolution (§4 Phase 5
+// migration plan). 1 = today's 256x224, unchanged. Every spatial constant
+// in this file should eventually derive from this rather than being an
+// independent literal, so a future resolution change is "change this one
+// number" instead of a multi-file manual pass — see the plan doc for the
+// step-by-step migration this is Step 1 of. Sprite-canvas dimensions in
+// sprites.js are a separate, not-yet-migrated concern (Step 5).
+export const WORLD_SCALE = 1;
+
 export const SCREEN = {
-  W: 256,
-  H: 224,
+  W: 256 * WORLD_SCALE,
+  H: 224 * WORLD_SCALE,
   SCALE: 3,
 };
 
