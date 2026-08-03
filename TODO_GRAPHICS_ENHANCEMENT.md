@@ -535,6 +535,37 @@ Not yet redone in this v2 pass: `buildFangBoss` and the other bosses, and
 the 36 hand-typed tile/projectile/icon sprites — same follow-up scope as
 the v1 Step 7 note above.
 
+**Step 7, v3 — the Snake Army are actual snakes, not naga hybrids.**
+Provided reference sprite sheets (viper/cobra/boa) showed the Snake Army
+with no arms at all — a pure serpent body with a cobra hood, not the
+naga-style "human torso + arms grafted onto a tail" silhouette every
+version above this one still had. `buildNaga`/`buildConstrictorNaga`/
+`buildMambaNaga` no longer paint arms: `armPose` now drives how far the
+head/neck lunges forward (`reach`) and rears up (`rise`) instead, reusing
+the existing pose-name contract unchanged (enemy.js's attack-frame timing
+needed zero changes) — `attack1`/`attack2` are a short mouth-open lunge,
+`attack3` a longer steeper one, `cast` a tall rear-up (matching the
+reference's "RISE" pose, used by the spitting cobra's ranged attack),
+`grab` a moderate reach (used by Constrictor's constrict windup), `block`
+a slight rise. A hand-staircased "neck" bridges the (possibly offset) head
+down to a fixed, grounded coiled body every pose shares, so a strike reads
+as the head/neck actually thrusting forward rather than the whole body
+teleporting.
+
+Hit and fixed one real bug while building this: the coiled body was
+painted at an unconditionally fixed row, so for a pose needing more than
+1-2 neck rows to bridge smoothly (`attack3`: a large horizontal reach with
+almost no vertical rise to work with) the coil silently overwrote most of
+the neck's interpolated rows the instant it painted, leaving the head
+floating with a visible gap before the body resumed underneath it at the
+wrong position. Fixed by letting the coil's start row float downward
+(`Math.max(fixedGroundedRow, headBottom + neckRows)`) instead of staying
+pinned — normal poses are unaffected (the max picks the fixed row), only
+poses that actually need the extra bridging rows shift the coil down
+slightly. Verified via the same offscreen harness (every pose, all 5
+snake variants) plus a live Playwright playthrough through an actual enemy
+wave engagement — zero console errors.
+
 ## Sequencing recommendation
 
 Phases 0-4 shipped in the order proposed: Phase 0's shading/outline

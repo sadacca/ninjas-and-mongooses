@@ -519,117 +519,113 @@ function buildNaga({
   const groupGrid = blankGrid(W, H);
 
   const hoodRamp = getMaterialRamp(bodyColor);
-  const headY = 3 + crouch;
+  const lean = legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0;
+
+  // A true limbless serpent (§4 pixel-art redesign, v3 — matching the
+  // reference sprite sheets, where the Snake Army are actual snakes, not
+  // naga hybrids with human arms bolted onto a tail). `armPose` no longer
+  // paints arms: it drives how far the head/neck lunges forward (`reach`)
+  // and rears up (`rise`), reusing the existing pose-name contract so
+  // enemy.js's attack-frame wiring needs no changes — only what each pose
+  // looks like changes, not when it fires.
+  let reach = 0;
+  let rise = 0;
+  let mouthOpen = false;
+  if (armPose === 'attack1' || armPose === 'attack2') { reach = 3; mouthOpen = true; }
+  else if (armPose === 'attack3') { reach = 5; rise = 1; mouthOpen = true; }
+  else if (armPose === 'grab') { reach = 3; }
+  else if (armPose === 'cast') { rise = 4; }
+  else if (armPose === 'block') { rise = 1; }
+
+  const headY = 3 + crouch - rise;
+  const headX = reach;
+  // neckRows must be computed before bodyTopY: the coil paints
+  // unconditionally starting at bodyTopY, so if bodyTopY were left at a
+  // fixed "grounded" row the coil would silently overwrite most of a long
+  // neck's interpolated rows the instant a big reach+rise pose (attack3)
+  // needed more than a row or two to bridge smoothly — exactly the
+  // "head floats disconnected from the body" bug this caused before the
+  // fix. bodyTopY normally stays at the fixed grounded row (9 + crouch);
+  // it only drops lower, giving the neck room to finish, on poses that
+  // actually need the extra rows.
+  const neckRows = Math.max(2, Math.ceil(reach / 2) + rise);
+  const bodyTopY = Math.max(9 + crouch, headY + 6 + neckRows);
 
   // Cobra hood — a wide flat flare behind/around the head, hand-staircased
-  // out to its widest point then back in to the neck (§4 pixel-art
-  // redesign, v2: every curve below is chosen row by row, not generated
-  // by a rect/taper/polygon formula). Painted first so the head (below)
-  // sits centered in front of it, leaving the hood's flare visible as
-  // "wings" on both sides — the actual cobra-hood silhouette instead of
-  // two blocky side panels.
-  row(grid, groupGrid, headY + 0, 7, 8, bodyColor);
-  row(grid, groupGrid, headY + 1, 5, 12, bodyColor);
-  row(grid, groupGrid, headY + 2, 3, 16, bodyColor);
-  row(grid, groupGrid, headY + 2, 3, 1, hoodRamp.highlight);
-  row(grid, groupGrid, headY + 3, 3, 16, bodyColor);
-  row(grid, groupGrid, headY + 3, 18, 1, hoodRamp.shadow);
-  row(grid, groupGrid, headY + 4, 5, 12, bodyColor);
-  row(grid, groupGrid, headY + 5, 7, 8, bodyColor);
+  // out to its widest point then back in to the neck. Painted first so the
+  // head (below) sits centered in front of it, leaving the flare visible
+  // as "wings" on both sides.
+  row(grid, groupGrid, headY + 0, headX + 7, 8, bodyColor);
+  row(grid, groupGrid, headY + 1, headX + 5, 12, bodyColor);
+  row(grid, groupGrid, headY + 2, headX + 3, 16, bodyColor);
+  row(grid, groupGrid, headY + 2, headX + 3, 1, hoodRamp.highlight);
+  row(grid, groupGrid, headY + 3, headX + 3, 16, bodyColor);
+  row(grid, groupGrid, headY + 3, headX + 18, 1, hoodRamp.shadow);
+  row(grid, groupGrid, headY + 4, headX + 5, 12, bodyColor);
+  row(grid, groupGrid, headY + 5, headX + 7, 8, bodyColor);
 
-  // Head — flat/wide, hooded, no visible neck, centered within the flare.
-  row(grid, groupGrid, headY + 0, 8, 6, accent); // crest stripe
-  row(grid, groupGrid, headY + 1, 7, 8, skin);
-  row(grid, groupGrid, headY + 2, 7, 8, skin);
-  row(grid, groupGrid, headY + 3, 8, 6, skin);
-
-  // Torso
-  const torsoY = headY + 6;
-  row(grid, groupGrid, torsoY + 0, 6, 10, bodyColor);
-  row(grid, groupGrid, torsoY + 0, 6, 1, hoodRamp.highlight);
-  row(grid, groupGrid, torsoY + 1, 5, 11, bodyColor);
-  row(grid, groupGrid, torsoY + 2, 5, 11, bodyColor);
-  row(grid, groupGrid, torsoY + 3, 5, 11, bodyColor);
-  row(grid, groupGrid, torsoY + 4, 6, 10, bodyColor);
-  row(grid, groupGrid, torsoY + 5, 6, 9, bodyColor);
-  row(grid, groupGrid, torsoY + 5, 14, 1, hoodRamp.shadow);
-  row(grid, groupGrid, torsoY + 6, 7, 7, bodyColor);
-
-  // Arms
-  if (armPose === 'idle' || armPose === 'walk') {
-    const swing = armPose === 'walk' ? (legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0) : 0;
-    const lY = torsoY + 1 + Math.max(0, swing);
-    const rY = torsoY + 1 + Math.max(0, -swing);
-    for (let i = 0; i < 5; i++) {
-      row(grid, groupGrid, lY + i, 3, 2, bodyColor);
-      row(grid, groupGrid, rY + i, 16, 2, bodyColor);
-    }
-  } else if (armPose === 'attack1' || armPose === 'attack2') {
-    for (let i = 0; i < 4; i++) row(grid, groupGrid, torsoY + 2 + i, 3, 2, bodyColor);
-    row(grid, groupGrid, torsoY - 1, 16, 3, bodyColor);
-    row(grid, groupGrid, torsoY + 0, 18, 4, bodyColor);
-    row(grid, groupGrid, torsoY + 1, 20, 2, bodyColor);
-  } else if (armPose === 'attack3') {
-    for (let i = 0; i < 3; i++) row(grid, groupGrid, torsoY - 1 + i, 2, 3, bodyColor);
-    row(grid, groupGrid, torsoY - 2, 16, 3, bodyColor);
-    row(grid, groupGrid, torsoY - 1, 18, 4, bodyColor);
-    row(grid, groupGrid, torsoY + 0, 20, 2, bodyColor);
-  } else if (armPose === 'block') {
-    for (let i = 0; i < 4; i++) {
-      row(grid, groupGrid, torsoY - 1 + i, 5, 3, bodyColor);
-      row(grid, groupGrid, torsoY - 1 + i, 13, 3, bodyColor);
-    }
-  } else if (armPose === 'grab') {
-    for (let i = 0; i < 3; i++) row(grid, groupGrid, torsoY + 1 + i, 3, 2, bodyColor);
-    row(grid, groupGrid, torsoY, 16, 5, bodyColor);
-    row(grid, groupGrid, torsoY + 1, 16, 5, bodyColor);
-  } else if (armPose === 'cast') {
-    for (let i = 0; i < 5; i++) {
-      row(grid, groupGrid, torsoY - 2 + i, 5, 2, bodyColor);
-      row(grid, groupGrid, torsoY - 2 + i, 14, 2, bodyColor);
-    }
+  // Head — flat/wide, hooded, centered within the flare.
+  row(grid, groupGrid, headY + 0, headX + 8, 6, accent); // crest stripe
+  row(grid, groupGrid, headY + 1, headX + 7, 8, skin);
+  row(grid, groupGrid, headY + 2, headX + 7, 8, skin);
+  row(grid, groupGrid, headY + 3, headX + 8, 6, skin);
+  // Open mouth + fangs on a strike, instead of the closed-mouth tongue
+  // flick stamped below for every other pose.
+  if (mouthOpen) {
+    row(grid, groupGrid, headY + 4, headX + 8, 6, 'r');
+    row(grid, groupGrid, headY + 4, headX + 9, 1, 'w');
+    row(grid, groupGrid, headY + 4, headX + 12, 1, 'w');
   }
 
-  // Coiled tail — no legs. A hand-staircased S-curve (the fill boundary
-  // steps left, then right, then left again as it descends) instead of
-  // three same-shaped stacked segments, so "walking" reads as a real
-  // slither. legPhase leans the whole curve instead of stepping.
-  const lean = legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0;
-  const tailY = torsoY + 7 - crouch;
-  row(grid, groupGrid, tailY + 0, 6 + lean, 9, bodyDark);
-  row(grid, groupGrid, tailY + 1, 6 + lean, 9, bodyDark);
-  row(grid, groupGrid, tailY + 2, 7 - lean, 8, bodyDark);
-  row(grid, groupGrid, tailY + 3, 7 - lean, 7, bodyDark);
-  row(grid, groupGrid, tailY + 4, 8 + lean, 6, bodyDark);
-  row(grid, groupGrid, tailY + 5, 8 + lean, 5, bodyDark);
-  row(grid, groupGrid, tailY + 6, 9 - lean, 4, bodyDark);
-  row(grid, groupGrid, tailY + 7, 9 - lean, 3, bodyDark);
-  row(grid, groupGrid, tailY + 8, 10, 2, bodyDark);
+  // Neck — a hand-staircased diagonal connecting the (possibly lunged/
+  // reared) head back down to the grounded coil, so a strike reads as the
+  // head/neck actually thrusting forward/up rather than the body
+  // teleporting as one rigid piece. `neckRows` was already computed above
+  // (bodyTopY depends on it).
+  for (let i = 0; i < neckRows; i++) {
+    const t = i / (neckRows - 1); // t=0 at the hood's own bottom edge, t=1 at the coil
+    const nx = Math.round(headX * (1 - t));
+    const nw = Math.round(8 - 2 * t);
+    row(grid, groupGrid, headY + 6 + i, nx + 7, nw, bodyColor);
+  }
+
+  // Coiled body — a hand-staircased S-curve from the neck down to a
+  // tapering tail tip, grounded regardless of how far the head lunges;
+  // legPhase leans the curve so "walking" reads as a real slither.
+  row(grid, groupGrid, bodyTopY + 0, 5, 10, bodyColor);
+  row(grid, groupGrid, bodyTopY + 0, 5, 1, hoodRamp.highlight);
+  row(grid, groupGrid, bodyTopY + 1, 5, 10, bodyColor);
+  row(grid, groupGrid, bodyTopY + 2, 6 + lean, 9, bodyDark);
+  row(grid, groupGrid, bodyTopY + 3, 7 + lean, 8, bodyDark);
+  row(grid, groupGrid, bodyTopY + 4, 7 - lean, 7, bodyDark);
+  row(grid, groupGrid, bodyTopY + 5, 8 - lean, 6, bodyDark);
+  row(grid, groupGrid, bodyTopY + 6, 8 + lean, 5, bodyDark);
+  row(grid, groupGrid, bodyTopY + 7, 9 + lean, 4, bodyDark);
+  row(grid, groupGrid, bodyTopY + 8, 9, 3, bodyDark);
+  row(grid, groupGrid, bodyTopY + 9, 10, 2, bodyDark);
   // Ring/scale marks along the curve.
-  row(grid, groupGrid, tailY + 1, 6 + lean, 1, 'k');
-  row(grid, groupGrid, tailY + 4, 8 + lean, 1, 'k');
-  row(grid, groupGrid, tailY + 6, 9 - lean, 1, 'k');
+  row(grid, groupGrid, bodyTopY + 3, 7 + lean, 1, 'k');
+  row(grid, groupGrid, bodyTopY + 6, 8 + lean, 1, 'k');
 
   outlineSilhouette(grid, groupGrid);
 
   // Slit eyes — a horizontal sliver (not paintCatchlight's round highlight;
   // reptile eyes read better flat) that widens with WORLD_SCALE instead of
-  // staying a fixed 1px dot (§4 Phase 5 Step 7).
-  paintDetailSquare(grid, 10, headY + 2, 'k', DETAIL_SIZE + 1, 1);
-  paintDetailSquare(grid, 12, headY + 2, 'k', DETAIL_SIZE + 1, 1);
+  // staying a fixed 1px dot.
+  paintDetailSquare(grid, headX + 10, headY + 2, 'k', DETAIL_SIZE + 1, 1);
+  paintDetailSquare(grid, headX + 12, headY + 2, 'k', DETAIL_SIZE + 1, 1);
   // Hood eye-spot markings (real cobra-hood pattern), on the flare wings.
-  paintPixel(grid, 5, headY + 3, hoodRamp.highlight);
-  paintPixel(grid, 16, headY + 3, hoodRamp.highlight);
-  // Scale-glint stipple across the torso — a staggered highlight dot per
-  // "row" of scales instead of one flat shaded rect.
-  paintPixel(grid, 8, torsoY + 1, hoodRamp.highlight);
-  paintPixel(grid, 11, torsoY + 1, hoodRamp.highlight);
-  paintPixel(grid, 14, torsoY + 1, hoodRamp.highlight);
-  paintPixel(grid, 9, torsoY + 3, hoodRamp.highlight);
-  paintPixel(grid, 12, torsoY + 3, hoodRamp.highlight);
-  // Forked tongue flick, just under the head.
-  paintPixel(grid, 9, headY + 4, 'r');
-  paintPixel(grid, 11, headY + 4, 'r');
+  paintPixel(grid, headX + 5, headY + 3, hoodRamp.highlight);
+  paintPixel(grid, headX + 16, headY + 3, hoodRamp.highlight);
+  // Scale-glint stipple across the body.
+  paintPixel(grid, 7, bodyTopY, hoodRamp.highlight);
+  paintPixel(grid, 10, bodyTopY, hoodRamp.highlight);
+  paintPixel(grid, 8, bodyTopY + 2, hoodRamp.highlight);
+  if (!mouthOpen) {
+    // Forked tongue flick, just under the head.
+    paintPixel(grid, headX + 9, headY + 4, 'r');
+    paintPixel(grid, headX + 11, headY + 4, 'r');
+  }
 
   return toStrings(grid);
 }
@@ -653,95 +649,82 @@ function buildConstrictorNaga({
   const groupGrid = blankGrid(W, H);
 
   const hoodRamp = getMaterialRamp(bodyColor);
-  const headY = 3 + crouch;
+  const lean = legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0;
 
-  // Wider hood flare than the shared grunt rig, hand-staircased (§4
-  // pixel-art redesign, v2) — reads as bulkier/armored via sheer width
-  // rather than a separate shape language.
-  row(grid, groupGrid, headY + 0, 6, 10, bodyColor);
-  row(grid, groupGrid, headY + 1, 3, 16, bodyColor);
-  row(grid, groupGrid, headY + 2, 1, 20, bodyColor);
-  row(grid, groupGrid, headY + 2, 1, 1, hoodRamp.highlight);
-  row(grid, groupGrid, headY + 3, 1, 20, bodyColor);
-  row(grid, groupGrid, headY + 3, 20, 1, hoodRamp.shadow);
-  row(grid, groupGrid, headY + 4, 3, 16, bodyColor);
-  row(grid, groupGrid, headY + 5, 6, 10, bodyColor);
+  // A true limbless serpent, bulkier than the shared grunt rig (§4
+  // pixel-art redesign, v3 — matching the reference sprite sheets, no
+  // human arms). Same lunging-neck mechanic as buildNaga; only the hood/
+  // body proportions are wider, so Constrictor reads as "bulky and
+  // armored" via sheer girth plus the armor-plate band, not a separate
+  // shape language.
+  let reach = 0;
+  let rise = 0;
+  let mouthOpen = false;
+  if (armPose === 'attack1' || armPose === 'attack2') { reach = 3; mouthOpen = true; }
+  else if (armPose === 'attack3') { reach = 5; rise = 1; mouthOpen = true; }
+  else if (armPose === 'grab') { reach = 4; }
+  else if (armPose === 'cast') { rise = 3; }
+  else if (armPose === 'block') { rise = 1; }
 
-  row(grid, groupGrid, headY + 0, 7, 8, accent);
-  row(grid, groupGrid, headY + 1, 6, 10, skin);
-  row(grid, groupGrid, headY + 2, 6, 10, skin);
-  row(grid, groupGrid, headY + 3, 7, 8, skin);
+  const headY = 3 + crouch - rise;
+  const headX = reach;
+  // See buildNaga's comment on this pair: bodyTopY must not be fixed
+  // independent of neckRows, or the coil (painted unconditionally starting
+  // at bodyTopY) silently overwrites most of a long neck's rows.
+  const neckRows = Math.max(2, Math.ceil(reach / 2) + rise);
+  const bodyTopY = Math.max(9 + crouch, headY + 6 + neckRows);
 
-  // Bulky torso with a light-grey armor-plate band instead of a plain
-  // dark waistline, so Constrictor reads as "armored" rather than just
-  // a wider recolor of the grunt.
-  const torsoY = headY + 6;
-  row(grid, groupGrid, torsoY + 0, 4, 14, bodyColor);
-  row(grid, groupGrid, torsoY + 0, 4, 1, hoodRamp.highlight);
-  row(grid, groupGrid, torsoY + 1, 3, 16, bodyColor);
-  row(grid, groupGrid, torsoY + 2, 3, 16, bodyColor);
-  row(grid, groupGrid, torsoY + 3, 3, 16, 'l');
-  row(grid, groupGrid, torsoY + 4, 3, 16, 'l');
-  row(grid, groupGrid, torsoY + 5, 4, 14, bodyColor);
-  row(grid, groupGrid, torsoY + 6, 4, 14, bodyColor);
-  row(grid, groupGrid, torsoY + 6, 17, 1, hoodRamp.shadow);
-  row(grid, groupGrid, torsoY + 7, 5, 12, bodyColor);
+  // Wider hood flare than the shared grunt rig, hand-staircased.
+  row(grid, groupGrid, headY + 0, headX + 6, 10, bodyColor);
+  row(grid, groupGrid, headY + 1, headX + 3, 16, bodyColor);
+  row(grid, groupGrid, headY + 2, headX + 1, 20, bodyColor);
+  row(grid, groupGrid, headY + 2, headX + 1, 1, hoodRamp.highlight);
+  row(grid, groupGrid, headY + 3, headX + 1, 20, bodyColor);
+  row(grid, groupGrid, headY + 3, headX + 20, 1, hoodRamp.shadow);
+  row(grid, groupGrid, headY + 4, headX + 3, 16, bodyColor);
+  row(grid, groupGrid, headY + 5, headX + 6, 10, bodyColor);
 
-  if (armPose === 'idle' || armPose === 'walk') {
-    const swing = armPose === 'walk' ? (legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0) : 0;
-    const lY = torsoY + 2 + Math.max(0, swing);
-    const rY = torsoY + 2 + Math.max(0, -swing);
-    for (let i = 0; i < 5; i++) {
-      row(grid, groupGrid, lY + i, 2, 3, bodyColor);
-      row(grid, groupGrid, rY + i, 17, 3, bodyColor);
-    }
-  } else if (armPose === 'attack1' || armPose === 'attack2') {
-    for (let i = 0; i < 4; i++) row(grid, groupGrid, torsoY + 3 + i, 2, 3, bodyColor);
-    row(grid, groupGrid, torsoY, 17, 4, bodyColor);
-    row(grid, groupGrid, torsoY + 1, 20, 3, bodyColor);
-    row(grid, groupGrid, torsoY + 2, 21, 2, bodyColor);
-  } else if (armPose === 'attack3') {
-    for (let i = 0; i < 4; i++) row(grid, groupGrid, torsoY + i, 2, 3, bodyColor);
-    row(grid, groupGrid, torsoY - 1, 17, 4, bodyColor);
-    row(grid, groupGrid, torsoY - 2, 20, 3, bodyColor);
-    row(grid, groupGrid, torsoY - 3, 21, 2, bodyColor);
-  } else if (armPose === 'block') {
-    for (let i = 0; i < 5; i++) {
-      row(grid, groupGrid, torsoY + i, 4, 4, bodyColor);
-      row(grid, groupGrid, torsoY + i, 14, 4, bodyColor);
-    }
-  } else if (armPose === 'grab') {
-    for (let i = 0; i < 4; i++) row(grid, groupGrid, torsoY + 2 + i, 2, 3, bodyColor);
-    row(grid, groupGrid, torsoY + 1, 17, 5, bodyColor);
-    row(grid, groupGrid, torsoY + 2, 17, 5, bodyColor);
-  } else if (armPose === 'cast') {
-    for (let i = 0; i < 5; i++) {
-      row(grid, groupGrid, torsoY - 1 + i, 4, 3, bodyColor);
-      row(grid, groupGrid, torsoY - 1 + i, 15, 3, bodyColor);
-    }
+  row(grid, groupGrid, headY + 0, headX + 7, 8, accent);
+  row(grid, groupGrid, headY + 1, headX + 6, 10, skin);
+  row(grid, groupGrid, headY + 2, headX + 6, 10, skin);
+  row(grid, groupGrid, headY + 3, headX + 7, 8, skin);
+  if (mouthOpen) {
+    row(grid, groupGrid, headY + 4, headX + 7, 8, 'r');
+    row(grid, groupGrid, headY + 4, headX + 8, 1, 'w');
+    row(grid, groupGrid, headY + 4, headX + 13, 1, 'w');
   }
 
-  // Thick coiled tail — wider segments than the shared naga rig, same
-  // hand-staircased S-curve technique.
-  const lean = legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0;
-  const tailY = torsoY + 8 - crouch;
-  row(grid, groupGrid, tailY + 0, 5 + lean, 12, bodyDark);
-  row(grid, groupGrid, tailY + 1, 5 + lean, 12, bodyDark);
-  row(grid, groupGrid, tailY + 2, 6 - lean, 10, bodyDark);
-  row(grid, groupGrid, tailY + 3, 6 - lean, 9, bodyDark);
-  row(grid, groupGrid, tailY + 4, 7 + lean, 8, bodyDark);
-  row(grid, groupGrid, tailY + 5, 7 + lean, 6, bodyDark);
-  row(grid, groupGrid, tailY + 6, 8 - lean, 5, bodyDark);
-  row(grid, groupGrid, tailY + 7, 8 - lean, 4, bodyDark);
-  row(grid, groupGrid, tailY + 8, 9, 3, bodyDark);
-  row(grid, groupGrid, tailY + 1, 5 + lean, 1, 'k');
-  row(grid, groupGrid, tailY + 4, 7 + lean, 1, 'k');
-  row(grid, groupGrid, tailY + 6, 8 - lean, 1, 'k');
+  for (let i = 0; i < neckRows; i++) {
+    const t = i / (neckRows - 1);
+    const nx = Math.round(headX * (1 - t));
+    const nw = Math.round(10 - 2 * t);
+    row(grid, groupGrid, headY + 6 + i, nx + 6, nw, bodyColor);
+  }
+
+  // Thick coiled body — wider segments than the shared naga rig, with a
+  // light-grey armor-plate band near the top instead of a plain waistline.
+  row(grid, groupGrid, bodyTopY + 0, 3, 14, bodyColor);
+  row(grid, groupGrid, bodyTopY + 0, 3, 1, hoodRamp.highlight);
+  row(grid, groupGrid, bodyTopY + 1, 3, 14, 'l');
+  row(grid, groupGrid, bodyTopY + 2, 4 + lean, 12, bodyDark);
+  row(grid, groupGrid, bodyTopY + 3, 5 + lean, 10, bodyDark);
+  row(grid, groupGrid, bodyTopY + 4, 5 - lean, 9, bodyDark);
+  row(grid, groupGrid, bodyTopY + 5, 6 - lean, 8, bodyDark);
+  row(grid, groupGrid, bodyTopY + 6, 6 + lean, 6, bodyDark);
+  row(grid, groupGrid, bodyTopY + 7, 7 + lean, 5, bodyDark);
+  row(grid, groupGrid, bodyTopY + 8, 8, 4, bodyDark);
+  row(grid, groupGrid, bodyTopY + 9, 9, 3, bodyDark);
+  row(grid, groupGrid, bodyTopY + 3, 5 + lean, 1, 'k');
+  row(grid, groupGrid, bodyTopY + 6, 6 + lean, 1, 'k');
 
   outlineSilhouette(grid, groupGrid);
 
-  paintDetailSquare(grid, 10, headY + 2, 'k', DETAIL_SIZE + 1, 1);
-  paintDetailSquare(grid, 13, headY + 2, 'k', DETAIL_SIZE + 1, 1);
+  paintDetailSquare(grid, headX + 10, headY + 2, 'k', DETAIL_SIZE + 1, 1);
+  paintDetailSquare(grid, headX + 13, headY + 2, 'k', DETAIL_SIZE + 1, 1);
+  if (!mouthOpen) {
+    paintPixel(grid, headX + 9, headY + 4, 'r');
+    paintPixel(grid, headX + 12, headY + 4, 'r');
+  }
 
   return toStrings(grid);
 }
@@ -766,91 +749,77 @@ function buildMambaNaga({
   const groupGrid = blankGrid(W, H);
 
   const hoodRamp = getMaterialRamp(bodyColor);
-  const headY = 3 + crouch;
+  const lean = legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0;
+
+  // A true limbless serpent (§4 pixel-art redesign, v3 — matching the
+  // reference sprite sheets, no human arms), sleeker than the shared grunt
+  // rig, with the same lunging-neck mechanic as buildNaga.
+  let reach = 0;
+  let rise = 0;
+  let mouthOpen = false;
+  if (armPose === 'attack1' || armPose === 'attack2') { reach = 3; mouthOpen = true; }
+  else if (armPose === 'attack3') { reach = 5; rise = 1; mouthOpen = true; }
+  else if (armPose === 'grab') { reach = 3; }
+  else if (armPose === 'cast') { rise = 4; }
+  else if (armPose === 'block') { rise = 1; }
+
+  const headY = 3 + crouch - rise;
+  const headX = reach;
+  // See buildNaga's comment on this pair: bodyTopY must not be fixed
+  // independent of neckRows, or the coil (painted unconditionally starting
+  // at bodyTopY) silently overwrites most of a long neck's rows.
+  const neckRows = Math.max(2, Math.ceil(reach / 2) + rise);
+  const bodyTopY = Math.max(9 + crouch, headY + 6 + neckRows);
 
   // Sleeker hood than the shared grunt rig — narrower flare, hand-
-  // staircased (§4 pixel-art redesign, v2).
-  row(grid, groupGrid, headY + 0, 7, 8, bodyColor);
-  row(grid, groupGrid, headY + 1, 6, 10, bodyColor);
-  row(grid, groupGrid, headY + 2, 4, 14, bodyColor);
-  row(grid, groupGrid, headY + 2, 4, 1, hoodRamp.highlight);
-  row(grid, groupGrid, headY + 3, 4, 14, bodyColor);
-  row(grid, groupGrid, headY + 3, 16, 1, hoodRamp.shadow);
-  row(grid, groupGrid, headY + 4, 6, 10, bodyColor);
-  row(grid, groupGrid, headY + 5, 7, 8, bodyColor);
+  // staircased.
+  row(grid, groupGrid, headY + 0, headX + 7, 8, bodyColor);
+  row(grid, groupGrid, headY + 1, headX + 6, 10, bodyColor);
+  row(grid, groupGrid, headY + 2, headX + 4, 14, bodyColor);
+  row(grid, groupGrid, headY + 2, headX + 4, 1, hoodRamp.highlight);
+  row(grid, groupGrid, headY + 3, headX + 4, 14, bodyColor);
+  row(grid, groupGrid, headY + 3, headX + 16, 1, hoodRamp.shadow);
+  row(grid, groupGrid, headY + 4, headX + 6, 10, bodyColor);
+  row(grid, groupGrid, headY + 5, headX + 7, 8, bodyColor);
 
   // Mask band over the lower face instead of a crest across the forehead —
   // mirrors the player's own ninja mask.
-  row(grid, groupGrid, headY + 1, 7, 8, skin);
-  row(grid, groupGrid, headY + 2, 7, 8, accent);
-  row(grid, groupGrid, headY + 3, 8, 6, skin);
-
-  // Torso — matches the shared grunt rig's proportions exactly, only the
-  // head reads differently (per this rig's own design intent).
-  const torsoY = headY + 6;
-  row(grid, groupGrid, torsoY + 0, 6, 10, bodyColor);
-  row(grid, groupGrid, torsoY + 0, 6, 1, hoodRamp.highlight);
-  row(grid, groupGrid, torsoY + 1, 5, 11, bodyColor);
-  row(grid, groupGrid, torsoY + 2, 5, 11, bodyColor);
-  row(grid, groupGrid, torsoY + 3, 5, 11, bodyColor);
-  row(grid, groupGrid, torsoY + 4, 6, 10, bodyColor);
-  row(grid, groupGrid, torsoY + 5, 6, 9, bodyColor);
-  row(grid, groupGrid, torsoY + 5, 14, 1, hoodRamp.shadow);
-  row(grid, groupGrid, torsoY + 6, 7, 7, bodyColor);
-
-  if (armPose === 'idle' || armPose === 'walk') {
-    const swing = armPose === 'walk' ? (legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0) : 0;
-    const lY = torsoY + 1 + Math.max(0, swing);
-    const rY = torsoY + 1 + Math.max(0, -swing);
-    for (let i = 0; i < 5; i++) {
-      row(grid, groupGrid, lY + i, 3, 2, bodyColor);
-      row(grid, groupGrid, rY + i, 16, 2, bodyColor);
-    }
-  } else if (armPose === 'attack1' || armPose === 'attack2') {
-    for (let i = 0; i < 4; i++) row(grid, groupGrid, torsoY + 2 + i, 3, 2, bodyColor);
-    row(grid, groupGrid, torsoY - 1, 16, 3, bodyColor);
-    row(grid, groupGrid, torsoY + 0, 18, 4, bodyColor);
-    row(grid, groupGrid, torsoY + 1, 20, 2, bodyColor);
-  } else if (armPose === 'attack3') {
-    for (let i = 0; i < 3; i++) row(grid, groupGrid, torsoY - 1 + i, 2, 3, bodyColor);
-    row(grid, groupGrid, torsoY - 2, 16, 3, bodyColor);
-    row(grid, groupGrid, torsoY - 1, 18, 4, bodyColor);
-    row(grid, groupGrid, torsoY + 0, 20, 2, bodyColor);
-  } else if (armPose === 'block') {
-    for (let i = 0; i < 4; i++) {
-      row(grid, groupGrid, torsoY - 1 + i, 5, 3, bodyColor);
-      row(grid, groupGrid, torsoY - 1 + i, 13, 3, bodyColor);
-    }
-  } else if (armPose === 'grab') {
-    for (let i = 0; i < 3; i++) row(grid, groupGrid, torsoY + 1 + i, 3, 2, bodyColor);
-    row(grid, groupGrid, torsoY, 16, 5, bodyColor);
-    row(grid, groupGrid, torsoY + 1, 16, 5, bodyColor);
-  } else if (armPose === 'cast') {
-    for (let i = 0; i < 5; i++) {
-      row(grid, groupGrid, torsoY - 2 + i, 5, 2, bodyColor);
-      row(grid, groupGrid, torsoY - 2 + i, 14, 2, bodyColor);
-    }
+  row(grid, groupGrid, headY + 1, headX + 7, 8, skin);
+  row(grid, groupGrid, headY + 2, headX + 7, 8, accent);
+  row(grid, groupGrid, headY + 3, headX + 8, 6, skin);
+  if (mouthOpen) {
+    row(grid, groupGrid, headY + 4, headX + 8, 6, 'r');
+    row(grid, groupGrid, headY + 4, headX + 9, 1, 'w');
+    row(grid, groupGrid, headY + 4, headX + 12, 1, 'w');
   }
 
-  const lean = legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0;
-  const tailY = torsoY + 7 - crouch;
-  row(grid, groupGrid, tailY + 0, 6 + lean, 9, bodyDark);
-  row(grid, groupGrid, tailY + 1, 6 + lean, 9, bodyDark);
-  row(grid, groupGrid, tailY + 2, 7 - lean, 8, bodyDark);
-  row(grid, groupGrid, tailY + 3, 7 - lean, 7, bodyDark);
-  row(grid, groupGrid, tailY + 4, 8 + lean, 6, bodyDark);
-  row(grid, groupGrid, tailY + 5, 8 + lean, 5, bodyDark);
-  row(grid, groupGrid, tailY + 6, 9 - lean, 4, bodyDark);
-  row(grid, groupGrid, tailY + 7, 9 - lean, 3, bodyDark);
-  row(grid, groupGrid, tailY + 8, 10, 2, bodyDark);
-  row(grid, groupGrid, tailY + 1, 6 + lean, 1, 'k');
-  row(grid, groupGrid, tailY + 4, 8 + lean, 1, 'k');
-  row(grid, groupGrid, tailY + 6, 9 - lean, 1, 'k');
+  for (let i = 0; i < neckRows; i++) {
+    const t = i / (neckRows - 1);
+    const nx = Math.round(headX * (1 - t));
+    const nw = Math.round(8 - 2 * t);
+    row(grid, groupGrid, headY + 6 + i, nx + 7, nw, bodyColor);
+  }
+
+  // Coiled body — matches the shared grunt rig's proportions exactly, only
+  // the head reads differently (per this rig's own design intent).
+  row(grid, groupGrid, bodyTopY + 0, 5, 10, bodyColor);
+  row(grid, groupGrid, bodyTopY + 0, 5, 1, hoodRamp.highlight);
+  row(grid, groupGrid, bodyTopY + 1, 5, 10, bodyColor);
+  row(grid, groupGrid, bodyTopY + 2, 6 + lean, 9, bodyDark);
+  row(grid, groupGrid, bodyTopY + 3, 7 + lean, 8, bodyDark);
+  row(grid, groupGrid, bodyTopY + 4, 7 - lean, 7, bodyDark);
+  row(grid, groupGrid, bodyTopY + 5, 8 - lean, 6, bodyDark);
+  row(grid, groupGrid, bodyTopY + 6, 8 + lean, 5, bodyDark);
+  row(grid, groupGrid, bodyTopY + 7, 9 + lean, 4, bodyDark);
+  row(grid, groupGrid, bodyTopY + 8, 9, 3, bodyDark);
+  row(grid, groupGrid, bodyTopY + 9, 10, 2, bodyDark);
+  row(grid, groupGrid, bodyTopY + 3, 7 + lean, 1, 'k');
+  row(grid, groupGrid, bodyTopY + 6, 8 + lean, 1, 'k');
 
   outlineSilhouette(grid, groupGrid);
 
-  paintDetailSquare(grid, 9, headY + 1, 'k', DETAIL_SIZE);
-  paintDetailSquare(grid, 12, headY + 1, 'k', DETAIL_SIZE);
+  paintDetailSquare(grid, headX + 9, headY + 1, 'k', DETAIL_SIZE);
+  paintDetailSquare(grid, headX + 12, headY + 1, 'k', DETAIL_SIZE);
 
   return toStrings(grid);
 }
