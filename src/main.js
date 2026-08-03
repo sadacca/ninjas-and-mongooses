@@ -196,7 +196,12 @@ function tryJoinPlayer2() {
 
 function resolveCombat() {
   for (const attacker of entities) {
-    if (!attacker.hitboxActive) continue;
+    // takeDamage() sets `alive = false` on a killing blow but never clears
+    // hitboxActive — without this check, a corpse keeps its last active
+    // swing "live" and can land a surprise ghost hit on anyone it hadn't
+    // already hit, for as long as it lingers before cleanupDead() removes
+    // it (playtest fix).
+    if (!attacker.hitboxActive || !attacker.alive) continue;
     const hitbox = getAttackHitbox(attacker, getReach(attacker));
     // Friendly fire is off: players never hit each other (§3 Commit 20).
     const targets = entities.filter((e) => e !== attacker && !(attacker instanceof Player && e instanceof Player));
@@ -227,7 +232,7 @@ function resolveThrownCollisions() {
     if (!thrownEntity.thrown) continue;
     for (const other of entities) {
       if (other === thrownEntity || other === thrownEntity.thrownBy) continue;
-      if (!other.alive || other.invincible) continue;
+      if (!other.alive || other.invincible || other.beingGrabbed) continue;
       if (boxesOverlap(getHurtbox(thrownEntity), getHurtbox(other))) {
         other.takeDamage(GRAB.THROWN_COLLISION_DAMAGE);
         other.hitFlashTimer = FEEL.HIT_FLASH_FRAMES;
@@ -462,7 +467,7 @@ function resolveProjectiles() {
     if (!(p instanceof Projectile) || p.destroyed) continue;
 
     for (const attacker of entities) {
-      if (attacker === p || attacker === p.owner || !attacker.hitboxActive) continue;
+      if (attacker === p || attacker === p.owner || !attacker.hitboxActive || !attacker.alive) continue;
       const hitbox = getAttackHitbox(attacker, getReach(attacker));
       if (boxesOverlap(hitbox, getHurtbox(p))) {
         p.destroyed = true;
@@ -472,7 +477,7 @@ function resolveProjectiles() {
     if (p.destroyed) continue;
 
     for (const other of entities) {
-      if (other === p || other === p.owner || !other.alive || other.invincible) continue;
+      if (other === p || other === p.owner || !other.alive || other.invincible || other.beingGrabbed) continue;
       if (other instanceof Projectile) continue;
       if (boxesOverlap(getHurtbox(p), getHurtbox(other))) {
         applyHit(other, p, p.damage, { finisher: false });
@@ -499,7 +504,7 @@ function resolveSuperEffects() {
     const effect = p.pendingSuperEffect;
     p.pendingSuperEffect = null;
 
-    let targets = entities.filter((e) => e instanceof Enemy && e.alive);
+    let targets = entities.filter((e) => e instanceof Enemy && e.alive && !e.beingGrabbed);
     if (effect.mode === 'nearest') {
       targets = targets
         .sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))
@@ -556,9 +561,25 @@ function stepGameplayWorld(dt) {
   updateSpawns();
   cleanupDead();
   updateCamera(camera, stage, [player1, player2], SCREEN.W);
+  clampPlayersToScreen();
   tickShake();
   tickFlash();
   tickCombos([player1, player2]);
+}
+
+// Keeps players from running off the visible screen (playtest fix) — bounds
+// them to the current camera viewport, same as any beat-em-up's invisible
+// side walls. Runs after updateCamera() so it clamps against this frame's
+// actual camera position, and naturally respects stage bounds too, since
+// the camera itself is already clamped to [0, stage.width - screenW].
+function clampPlayersToScreen() {
+  const margin = 4;
+  for (const p of [player1, player2]) {
+    if (!p) continue;
+    const minX = camera.x + p.w / 2 + margin;
+    const maxX = camera.x + SCREEN.W - p.w / 2 - margin;
+    p.x = Math.max(minX, Math.min(maxX, p.x));
+  }
 }
 
 function updateGameplayScene(dt) {

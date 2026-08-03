@@ -63,14 +63,18 @@ export function getAttackHitbox(attacker, reach) {
 }
 
 // Applies `attackerHitbox` against every entity in `targets`, skipping any
-// entity already present in `alreadyHit` (a Set), dead entities, and entities
-// currently invincible (last frames of knockdown getup). Returns the list of
-// entities newly hit this call; callers should add them to `alreadyHit`
-// themselves so a single attack instance can't hit twice.
+// entity already present in `alreadyHit` (a Set), dead entities, entities
+// currently invincible (last frames of knockdown getup), and anyone being
+// held in a grab (playtest fix: a grab is meant to be a clean hold resolved
+// only by the grabber's own knee/throw or its timeout — not something a
+// second attacker can land hits, knockdowns, or knee-downs into from the
+// side while it's happening). Returns the list of entities newly hit this
+// call; callers should add them to `alreadyHit` themselves so a single
+// attack instance can't hit twice.
 export function resolveHits(attackerHitbox, targets, alreadyHit) {
   const hit = [];
   for (const target of targets) {
-    if (!target.alive || target.invincible || alreadyHit.has(target)) continue;
+    if (!target.alive || target.invincible || target.beingGrabbed || alreadyHit.has(target)) continue;
     if (boxesOverlap(attackerHitbox, getHurtbox(target))) {
       hit.push(target);
     }

@@ -113,6 +113,7 @@ export class Player extends Entity {
     this.grabbing = null;
     this.grabKneeCount = 0;
     this.grabActionCooldown = 0;
+    this.grabHoldTimer = 0;
 
     // Special (§3 Commit 18).
     this.specialActive = false;
@@ -334,6 +335,7 @@ export class Player extends Entity {
         target.beingGrabbed = true;
         this.grabKneeCount = 0;
         this.grabActionCooldown = 0;
+        this.grabHoldTimer = 0;
         this.state = 'grab';
         this.vx = 0;
         this.vz = 0;
@@ -348,6 +350,15 @@ export class Player extends Entity {
     const target = this.grabbing;
 
     if (!target || !target.alive) {
+      this.releaseGrab();
+      return;
+    }
+
+    // A forgotten grab (player walked off without kneeing/throwing) would
+    // otherwise hold the target hostage indefinitely, glued to the player
+    // wherever they go (playtest fix).
+    this.grabHoldTimer = (this.grabHoldTimer ?? 0) + 1;
+    if (this.grabHoldTimer > GRAB.MAX_HOLD_FRAMES) {
       this.releaseGrab();
       return;
     }

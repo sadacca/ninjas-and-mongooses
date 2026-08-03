@@ -123,6 +123,7 @@ export const GRAB = {
   THROW_FRAMES: 16,        // frames the throw travel takes to cover grabThrow.distance
   THROWN_COLLISION_DAMAGE: 10,
   GRAB_WALK_SPEED_MULT: 0.6, // slower than normal walk while dragging a target
+  MAX_HOLD_FRAMES: 150,    // 2.5s — auto-releases a forgotten grab (playtest fix)
 };
 
 // Hit reactions (§2 Commit 10): knockback impulses and hitstun timing.
