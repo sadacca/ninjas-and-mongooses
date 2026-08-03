@@ -69,10 +69,18 @@ const ATTACK_DURATIONS = {
   3: ATTACK.FINISHER_FRAMES,
 };
 
+// Kage is an 18x26 humanoid; Rikki is a bigger 22x30 mongoose (Phase 1) so
+// the animal build reads as physically bulkier next to the ninja's frame.
+const PLAYER_SIZE = {
+  kage: { w: 18, h: 26 },
+  rikki: { w: 22, h: 30 },
+};
+
 export class Player extends Entity {
   constructor(charId, playerNum, opts = {}) {
     const stats = CHARACTERS[charId];
-    super({ x: opts.x ?? 0, z: opts.z ?? 24, w: 16, h: 24, facing: opts.facing ?? 1 });
+    const size = PLAYER_SIZE[charId];
+    super({ x: opts.x ?? 0, z: opts.z ?? 24, w: size.w, h: size.h, facing: opts.facing ?? 1 });
     this.charId = charId;
     this.playerNum = playerNum;
     this.stats = stats;
