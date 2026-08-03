@@ -3,7 +3,7 @@
 // Commit 11: jump attack, dash, dash attack.
 
 import { Entity } from './entity.js';
-import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES, GRAB, CONSTRICTOR_AI, SPECIAL, SUPER, HUD } from './data.js';
+import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES, GRAB, CONSTRICTOR_AI, SPECIAL, SUPER, HUD, WORLD_SCALE } from './data.js';
 import { isDown, justPressed, isBuffered, consumeBuffered } from './input.js';
 import { getAttackHitbox, getHurtbox, boxesOverlap, requestShake, requestFlash } from './combat.js';
 import * as audio from './audio.js';
@@ -72,15 +72,15 @@ const ATTACK_DURATIONS = {
 // Kage is an 18x26 humanoid; Rikki is a bigger 22x30 mongoose (Phase 1) so
 // the animal build reads as physically bulkier next to the ninja's frame.
 const PLAYER_SIZE = {
-  kage: { w: 18, h: 26 },
-  rikki: { w: 22, h: 30 },
+  kage: { w: 18 * WORLD_SCALE, h: 26 * WORLD_SCALE },
+  rikki: { w: 22 * WORLD_SCALE, h: 30 * WORLD_SCALE },
 };
 
 export class Player extends Entity {
   constructor(charId, playerNum, opts = {}) {
     const stats = CHARACTERS[charId];
     const size = PLAYER_SIZE[charId];
-    super({ x: opts.x ?? 0, z: opts.z ?? 24, w: size.w, h: size.h, facing: opts.facing ?? 1 });
+    super({ x: opts.x ?? 0, z: opts.z ?? 24 * WORLD_SCALE, w: size.w, h: size.h, facing: opts.facing ?? 1 });
     this.charId = charId;
     this.playerNum = playerNum;
     this.stats = stats;
@@ -270,7 +270,7 @@ export class Player extends Entity {
     const mid = (count - 1) / 2;
     for (let i = 0; i < count; i++) {
       this.pendingProjectiles.push({
-        x: this.x + dir * 10,
+        x: this.x + dir * (10 * WORLD_SCALE),
         y: this.h / 2,
         z: this.z + (i - mid) * SPECIAL.PROJECTILE_SPREAD_Z,
         vx: dir * SPECIAL.PROJECTILE_SPEED,

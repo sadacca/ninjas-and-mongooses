@@ -6,10 +6,10 @@
 // z = depth on the floor, clamped to [FLOOR.Z_MIN, FLOOR.Z_MAX] (0 = front, 48 = back)
 // y = height off the ground (0 = standing), only affected by gravity
 
-import { PHYSICS, FLOOR, FEEL, KNOCKBACK, PROJECTILE } from './data.js';
+import { PHYSICS, FLOOR, FEEL, KNOCKBACK, PROJECTILE, WORLD_SCALE } from './data.js';
 
 export class Entity {
-  constructor({ x = 0, y = 0, z = 0, w = 16, h = 24, facing = 1 } = {}) {
+  constructor({ x = 0, y = 0, z = 0, w = 16 * WORLD_SCALE, h = 24 * WORLD_SCALE, facing = 1 } = {}) {
     this.x = x;
     this.y = y;
     this.z = z;
@@ -196,7 +196,7 @@ export function depthSort(entities) {
 // is excluded from its own collision so it can't hit whoever fired it.
 export class Projectile extends Entity {
   constructor({
-    x = 0, y = 0, z = 0, vx = 0, vz = 0, w = 8, h = 8, damage = 6, owner = null,
+    x = 0, y = 0, z = 0, vx = 0, vz = 0, w = 8 * WORLD_SCALE, h = 8 * WORLD_SCALE, damage = 6, owner = null,
     sprite = null, lifeFrames = 120, refundAmount = 0,
   } = {}) {
     super({ x, y, z, w, h, facing: vx >= 0 ? 1 : -1 });
@@ -240,7 +240,7 @@ export class Projectile extends Entity {
 // (Commits 9-10's acceptance criteria). Not used once real enemies exist.
 export class TrainingDummy extends Entity {
   constructor(opts = {}) {
-    super({ w: 16, h: 24, ...opts });
+    super({ w: 16 * WORLD_SCALE, h: 24 * WORLD_SCALE, ...opts });
     this.hp = 9999;
     this.maxHp = 9999;
     this.hitCount = 0;
@@ -257,7 +257,10 @@ export class TrainingDummy extends Entity {
 // dies, keyed by `dropType`.
 export class Breakable extends Entity {
   constructor(opts = {}) {
-    super({ w: 16, h: 16, ...opts });
+    // Matches CRATE/BARREL's 16x16 sprite canvas (sprites.js) — these two
+    // must move together whenever sprite canvases scale too (§4 Phase 5
+    // Step 5), not just this default in isolation.
+    super({ w: 16 * WORLD_SCALE, h: 16 * WORLD_SCALE, ...opts });
     this.hp = opts.hp ?? 8;
     this.maxHp = this.hp;
     this.dropType = opts.dropType ?? null; // 'sushi' | 'scroll' | 'coin' | null
@@ -274,7 +277,9 @@ export class Breakable extends Entity {
 // (§3 Commit 23). Despawns after lifeFrames if never collected.
 export class Pickup extends Entity {
   constructor(opts = {}) {
-    super({ w: 8, h: 8, ...opts });
+    // Matches SUSHI_ICON/SCROLL_ICON/COIN_ICON's 8x8 sprite canvas — same
+    // note as Breakable above.
+    super({ w: 8 * WORLD_SCALE, h: 8 * WORLD_SCALE, ...opts });
     this.kind = opts.kind; // 'sushi' | 'scroll' | 'coin'
     this.sprite = opts.sprite ?? null;
     this.lifeTimer = opts.lifeFrames ?? 600;

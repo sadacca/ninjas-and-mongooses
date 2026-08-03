@@ -5,7 +5,7 @@
 // if all three axis ranges overlap — this is what makes z-positioning
 // (front/back on the floor) matter as much as x-positioning.
 
-import { FEEL, KNOCKBACK, PHYSICS } from './data.js';
+import { FEEL, KNOCKBACK, PHYSICS, WORLD_SCALE } from './data.js';
 import * as audio from './audio.js';
 import { spawnImpactSparks } from './particles.js';
 
@@ -21,7 +21,7 @@ export function boxesOverlap(a, b) {
   );
 }
 
-const HURTBOX_DEPTH = 10;
+const HURTBOX_DEPTH = 10 * WORLD_SCALE;
 
 // The defending volume for any entity with x/y/z/w/h.
 export function getHurtbox(entity) {
@@ -35,7 +35,7 @@ export function getHurtbox(entity) {
   };
 }
 
-const HITBOX_DEPTH = 14;
+const HITBOX_DEPTH = 14 * WORLD_SCALE;
 
 // The attacking volume projected in front of an attacker, sized by reach.
 // Special case: General Ouroboros's Coil Slam (§3 Commit 29) is the one

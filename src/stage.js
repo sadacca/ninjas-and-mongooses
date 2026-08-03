@@ -6,7 +6,7 @@
 // itself scrolls at full camera speed (§1's screenX = x - camera.x) via
 // Entity.screenPos(), same as every entity.
 
-import { CAMERA, FLOOR } from './data.js';
+import { CAMERA, FLOOR, WORLD_SCALE } from './data.js';
 import { drawSprite } from './gfx.js';
 import {
   ROOFTOP_TILE, ROOFTOP_TILE_WINDOW, ROOFTOP_CHIMNEY_TILE, ROOFTOP_ANTENNA_TILE, ROOFTOP_LAUNDRY_TILE,
@@ -17,7 +17,10 @@ import {
   LAVA_GLOW_TILE, FORTRESS_WALL_TILE, FORTRESS_SPIKE_TILE, FORTRESS_FLOOR_TILE, FORTRESS_FLOOR_GLOW_TILE,
 } from './sprites.js';
 
-const TILE_SIZE = 16;
+// Matches every stage tile sprite's 16x16 canvas (sprites.js) — must move
+// together with sprite-canvas scaling (§4 Phase 5 Step 5), same coupling
+// as entity.js's Breakable/Pickup defaults.
+const TILE_SIZE = 16 * WORLD_SCALE;
 
 export class Stage {
   constructor({ width, name, layers = [], waves = [], boss = null, breakables = [] }) {
@@ -86,7 +89,7 @@ export function drawStage(ctx, stage, cameraX, screenW, screenH) {
 
 export function buildStage1() {
   return new Stage({
-    width: 1200,
+    width: 1200 * WORLD_SCALE,
     name: 'Moonlit Rooftops',
     layers: [
       // Far sky: stars, barely moves (0.25x camera speed).
@@ -94,8 +97,8 @@ export function buildStage1() {
         speedMult: CAMERA.FAR_LAYER_SPEED,
         tileWidth: TILE_SIZE * 4,
         drawTile(ctx, screenX) {
-          drawSprite(ctx, SKY_TILE, screenX, 4);
-          drawSprite(ctx, SKY_TILE, screenX + TILE_SIZE * 2, 24);
+          drawSprite(ctx, SKY_TILE, screenX, 4 * WORLD_SCALE);
+          drawSprite(ctx, SKY_TILE, screenX + TILE_SIZE * 2, 24 * WORLD_SCALE);
         },
       },
       // Mid rooftops: the skyline silhouette (0.5x camera speed). Chimneys/
@@ -131,15 +134,15 @@ export function buildStage1() {
       },
     ],
     waves: [
-      { at: 220, enemies: ['viperGrunt', 'viperGrunt'], lock: true },
-      { at: 600, enemies: ['viperGrunt', 'sidewinder', 'spittingCobra'], lock: true },
-      { at: 980, enemies: ['constrictor', 'mambaNinja'], lock: false },
+      { at: 220 * WORLD_SCALE, enemies: ['viperGrunt', 'viperGrunt'], lock: true },
+      { at: 600 * WORLD_SCALE, enemies: ['viperGrunt', 'sidewinder', 'spittingCobra'], lock: true },
+      { at: 980 * WORLD_SCALE, enemies: ['constrictor', 'mambaNinja'], lock: false },
     ],
-    boss: { typeId: 'fang', at: 1150, name: 'Fang' },
+    boss: { typeId: 'fang', at: 1150 * WORLD_SCALE, name: 'Fang' },
     breakables: [
-      { x: 160, z: 16, dropType: 'sushi', sprite: CRATE },
-      { x: 400, z: 32, dropType: 'scroll', sprite: BARREL },
-      { x: 750, z: 20, dropType: 'coin', sprite: CRATE },
+      { x: 160 * WORLD_SCALE, z: 16 * WORLD_SCALE, dropType: 'sushi', sprite: CRATE },
+      { x: 400 * WORLD_SCALE, z: 32 * WORLD_SCALE, dropType: 'scroll', sprite: BARREL },
+      { x: 750 * WORLD_SCALE, z: 20 * WORLD_SCALE, dropType: 'coin', sprite: CRATE },
     ],
   });
 }
@@ -151,7 +154,7 @@ export function buildStage1() {
 
 export function buildStage2() {
   return new Stage({
-    width: 1200,
+    width: 1200 * WORLD_SCALE,
     name: 'Bamboo Forest',
     layers: [
       {
@@ -186,15 +189,15 @@ export function buildStage2() {
       },
     ],
     waves: [
-      { at: 220, enemies: ['sidewinder', 'sidewinder'], lock: true },
-      { at: 600, enemies: ['viperGrunt', 'spittingCobra', 'spittingCobra'], lock: true },
-      { at: 980, enemies: ['constrictor', 'mambaNinja', 'sidewinder'], lock: false },
+      { at: 220 * WORLD_SCALE, enemies: ['sidewinder', 'sidewinder'], lock: true },
+      { at: 600 * WORLD_SCALE, enemies: ['viperGrunt', 'spittingCobra', 'spittingCobra'], lock: true },
+      { at: 980 * WORLD_SCALE, enemies: ['constrictor', 'mambaNinja', 'sidewinder'], lock: false },
     ],
-    boss: { typeId: 'twinVipers', at: 1150, name: 'Twin Vipers' },
+    boss: { typeId: 'twinVipers', at: 1150 * WORLD_SCALE, name: 'Twin Vipers' },
     breakables: [
-      { x: 180, z: 30, dropType: 'sushi', sprite: CRATE },
-      { x: 420, z: 12, dropType: 'scroll', sprite: BARREL },
-      { x: 760, z: 36, dropType: 'coin', sprite: CRATE },
+      { x: 180 * WORLD_SCALE, z: 30 * WORLD_SCALE, dropType: 'sushi', sprite: CRATE },
+      { x: 420 * WORLD_SCALE, z: 12 * WORLD_SCALE, dropType: 'scroll', sprite: BARREL },
+      { x: 760 * WORLD_SCALE, z: 36 * WORLD_SCALE, dropType: 'coin', sprite: CRATE },
     ],
   });
 }
@@ -205,7 +208,7 @@ export function buildStage2() {
 
 export function buildStage3() {
   return new Stage({
-    width: 1200,
+    width: 1200 * WORLD_SCALE,
     name: 'Serpent Temple',
     layers: [
       // A large lit torch scatters into the wall repeat (§4).
@@ -243,15 +246,15 @@ export function buildStage3() {
       },
     ],
     waves: [
-      { at: 220, enemies: ['mambaNinja', 'mambaNinja'], lock: true },
-      { at: 600, enemies: ['constrictor', 'constrictor'], lock: true },
-      { at: 980, enemies: ['spittingCobra', 'mambaNinja', 'sidewinder'], lock: false },
+      { at: 220 * WORLD_SCALE, enemies: ['mambaNinja', 'mambaNinja'], lock: true },
+      { at: 600 * WORLD_SCALE, enemies: ['constrictor', 'constrictor'], lock: true },
+      { at: 980 * WORLD_SCALE, enemies: ['spittingCobra', 'mambaNinja', 'sidewinder'], lock: false },
     ],
-    boss: { typeId: 'nagaPriestess', at: 1150, name: 'Naga Priestess' },
+    boss: { typeId: 'nagaPriestess', at: 1150 * WORLD_SCALE, name: 'Naga Priestess' },
     breakables: [
-      { x: 200, z: 20, dropType: 'sushi', sprite: BARREL },
-      { x: 440, z: 34, dropType: 'scroll', sprite: CRATE },
-      { x: 780, z: 14, dropType: 'coin', sprite: BARREL },
+      { x: 200 * WORLD_SCALE, z: 20 * WORLD_SCALE, dropType: 'sushi', sprite: BARREL },
+      { x: 440 * WORLD_SCALE, z: 34 * WORLD_SCALE, dropType: 'scroll', sprite: CRATE },
+      { x: 780 * WORLD_SCALE, z: 14 * WORLD_SCALE, dropType: 'coin', sprite: BARREL },
     ],
   });
 }
@@ -262,7 +265,7 @@ export function buildStage3() {
 
 export function buildStage4() {
   return new Stage({
-    width: 1200,
+    width: 1200 * WORLD_SCALE,
     name: 'The Coil Fortress',
     layers: [
       {
@@ -298,15 +301,15 @@ export function buildStage4() {
       },
     ],
     waves: [
-      { at: 220, enemies: ['mambaNinja', 'constrictor', 'sidewinder'], lock: true },
-      { at: 600, enemies: ['spittingCobra', 'spittingCobra', 'mambaNinja'], lock: true },
-      { at: 980, enemies: ['constrictor', 'mambaNinja', 'sidewinder', 'spittingCobra'], lock: false },
+      { at: 220 * WORLD_SCALE, enemies: ['mambaNinja', 'constrictor', 'sidewinder'], lock: true },
+      { at: 600 * WORLD_SCALE, enemies: ['spittingCobra', 'spittingCobra', 'mambaNinja'], lock: true },
+      { at: 980 * WORLD_SCALE, enemies: ['constrictor', 'mambaNinja', 'sidewinder', 'spittingCobra'], lock: false },
     ],
-    boss: { typeId: 'generalOuroboros', at: 1150, name: 'General Ouroboros' },
+    boss: { typeId: 'generalOuroboros', at: 1150 * WORLD_SCALE, name: 'General Ouroboros' },
     breakables: [
-      { x: 220, z: 28, dropType: 'sushi', sprite: CRATE },
-      { x: 460, z: 16, dropType: 'sushi', sprite: BARREL },
-      { x: 800, z: 32, dropType: 'scroll', sprite: CRATE },
+      { x: 220 * WORLD_SCALE, z: 28 * WORLD_SCALE, dropType: 'sushi', sprite: CRATE },
+      { x: 460 * WORLD_SCALE, z: 16 * WORLD_SCALE, dropType: 'sushi', sprite: BARREL },
+      { x: 800 * WORLD_SCALE, z: 32 * WORLD_SCALE, dropType: 'scroll', sprite: CRATE },
     ],
   });
 }

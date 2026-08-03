@@ -305,32 +305,58 @@ debug-hitbox overlay on, engaging the first enemy wave in real combat
 (hurtboxes render at the right size/position, wave-lock triggers,
 damage exchanges normally, no console errors).
 
-**Step 3 — Entity hitboxes, combat depths, stage tile size and layout.**
-- `entity.js`'s `Entity` default `w`/`h`, `player.js`'s `PLAYER_SIZE`
-  table, `enemy.js`'s base `Enemy` default `w`/`h` and the 4 boss
-  `w`/`h` overrides (Fang/Naga Priestess/General Ouroboros/Twin Vipers).
+**Step 3 — Entity hitboxes, combat depths, stage tile size and layout. DONE.**
+- `entity.js`'s `Entity` default `w`/`h` (plus `Projectile`,
+  `TrainingDummy`, `Breakable`, `Pickup` — not in the original list, but
+  the same category), `player.js`'s `PLAYER_SIZE` table, `enemy.js`'s
+  base `Enemy` default `w`/`h` and the 4 boss `w`/`h` overrides
+  (Fang/Naga Priestess/General Ouroboros/Twin Vipers).
 - `combat.js`'s `HURTBOX_DEPTH`, `HITBOX_DEPTH`.
 - `stage.js`'s `TILE_SIZE`.
-- **Judgment call, not mechanical:** each stage's `width` (1200) and
-  every wave/breakable/boss `at`/`x`/`z` world coordinate. These
-  determine how much of the stage the (now-bigger) screen reveals at
-  once and when waves trigger — scaling them by `WORLD_SCALE` alongside
-  everything else preserves pacing exactly (the stage grows in lockstep
-  with the screen, so the ratio between them is unchanged); leaving them
-  fixed would let players see further ahead and reach waves "sooner"
-  per unit of walking. Recommend scaling them, but flagging explicitly
-  since it's a design choice, not pure mechanics.
+- **Judgment call, resolved as scale-them:** each stage's `width` (1200)
+  and every wave/breakable/boss `at`/`x`/`z` world coordinate now scale
+  by `WORLD_SCALE`, preserving pacing exactly (stage and screen grow in
+  lockstep, so the ratio between them — and therefore when a leading
+  player reaches a wave trigger — is unchanged).
+- Two coupling notes added as code comments where this applies: entity
+  defaults tied to a *specific* sprite's fixed pixel canvas (Breakable
+  16x16 matching CRATE/BARREL, Pickup 8x8 matching the pickup icons,
+  stage.js's `TILE_SIZE` matching every 16x16 stage tile, hud.js's
+  portrait crop matching KAGE_IDLE/RIKKI_IDLE's canvas — added ahead of
+  schedule while touching hud.js for Step 4, see below) scale now for
+  consistency, but must move together with sprite-canvas scaling (Step 5)
+  to stay visually matched — scaling the hitbox number alone without the
+  paired sprite content would desync them at `WORLD_SCALE > 1`.
+- Caught while implementing, not in the original audit (same "verify
+  against actual usage" lesson as Step 2): both `Player`'s and `Enemy`'s
+  default spawn `z` (`?? 24`), Fang's/Twin Vipers'/Naga Priestess'
+  "bigger boss, bigger reach" `ATTACK_RANGE_X + 10` bonus (3 call sites),
+  the aggression governor's `+ 14` circle-hold padding, every enemy spawn
+  position offset in `main.js` (`updateWaveDirector()`,
+  `updateSpawns()`, `clampPlayersToScreen()`'s margin), the shuriken
+  special's `dir * 10` spawn offset in `player.js`, and the attract-mode
+  bot's engagement range/aim-tolerance constants in `attract.js`.
 
-**Step 4 — HUD layout.** `hud.js`'s `PANEL_W`, `PORTRAIT_W`,
-`PORTRAIT_H`, and every hardcoded bar/text position in `drawPanel()`/
-`drawBar()`; `main.js`'s `drawBossHealthBar()` (`barX`/`barY`/`barW`/
-`barH`, nameplate plate dimensions); `scenes.js`'s layout numbers.
-Gotcha to watch for: canvas font sizes (`'8px monospace'` etc.) don't
-scale with anything automatically — they need their own explicit
-`` `${8 * WORLD_SCALE}px monospace` ``, or text stays pixel-sized while
-everything around it grows. Lower-priority, same treatment:
-`particles.js`'s spawn-offset/speed numbers (small enough that a
-mismatch is barely visible if this slips to a later pass).
+**Step 4 — HUD layout. DONE.** `hud.js`'s `PANEL_W`, `PORTRAIT_W`/`H`
+(source crop vs. destination draw size split into separate constants —
+the crop stays in the portrait sprite's own unscaled pixel space until
+Step 5, only the destination draw size is HUD layout), and every
+hardcoded bar/text position in `drawPanel()`/`drawBar()`; `main.js`'s
+`drawBossHealthBar()` (`barX`/`barY`/`barW`/`barH`, nameplate plate
+dimensions, the F1 debug-overlay text positions); `scenes.js`'s every
+screen (title/select/pause/stage-clear/game-over/victory/credits) via a
+new `scaledFont()` helper. Canvas font sizes needed exactly the gotcha
+flagged in the plan — `` `${pt * WORLD_SCALE}px monospace` `` instead of
+a bare literal, in every file with `ctx.font =`. Lower-priority per the
+original plan, done anyway: `particles.js`'s spawn-offset numbers (the
+small randomized velocity magnitudes were left as authored, per the
+plan's own call that a mismatch there is barely visible).
+
+The 1-2px frame/bevel hairlines in `hud.js`'s `drawBar()` and `main.js`'s
+`drawBossHealthBar()` were deliberately left unscaled — same category as
+`outlineSilhouette()`'s always-1px outline, pixel-art chrome rather than
+a world-space distance. Revisit alongside real art refinement (Step 7),
+not by blind multiplication now.
 
 **Step 5 — Sprite/tile canvas dimensions (parameterize the builders).**
 The part directly relevant to the hand-recomputation done twice this
