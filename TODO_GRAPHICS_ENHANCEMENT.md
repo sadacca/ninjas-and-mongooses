@@ -474,13 +474,66 @@ flick on the Naga rig. Verified via a zoomed offscreen-canvas render
 hitbox-overlay combat regression used for the WORLD_SCALE bump itself —
 no dimension or hitbox regressions, FPS unaffected.
 
-Not yet touched: `buildConstrictorNaga`, `buildMambaNaga`, `buildFangBoss`
-(bosses/elites — each has its own bespoke torso/armor/tail geometry, so
-they need their own detail pass rather than inheriting `buildNaga`'s), and
-the 36 hand-typed tile/projectile/icon sprites (`scaleTile`'d in Step 5,
-still literal pixel art at whatever resolution they were drawn at — these
-need actual redrawing, not a shared-primitive trick, so lowest priority
-per the original Step 7 note above). Continuing incrementally.
+Not yet touched: `buildFangBoss` (and the other native-resolution bosses —
+each has its own bespoke torso/armor/tail geometry, so they need their own
+detail pass rather than inheriting a shared rig's), and the 36 hand-typed
+tile/projectile/icon sprites (`scaleTile`'d in Step 5, still literal pixel
+art at whatever resolution they were drawn at — these need actual
+redrawing, not a shared-primitive trick, so lowest priority per the
+original Step 7 note above). Continuing incrementally.
+
+**Step 7, v2 — hand-authored silhouettes, not generated ones.** The
+"Step 7" pass above still built every curve from `paintShadedRect` +
+`clipCorner` (a rect with its 1px corners erased) — better than a flat
+block, but every hood/tail/limb edge was still an axis-aligned rectangle
+underneath. A follow-up pass first tried generating curves procedurally —
+`paintShadedTaper` (a linearly-interpolated diagonal quad) and
+`paintShadedPolygon` (a general scanline polygon fill) — which produced
+smoother edges but still read as formula-generated rather than authored to
+a specific reference silhouette. Both were removed in favor of a single
+`row(grid, groupGrid, y, x0, w, color)` primitive: one call per row, with
+`x0`/`w`/`color` chosen by hand for that row — the classic pixel-art
+"staircase" technique, where the artist (not an interpolation formula)
+decides exactly how a curve steps in or out row by row. `paintShadedRect`/
+`clipCorner` remain for `buildFangBoss` (not yet redone) and simple flat
+parts; `getMaterialRamp` still supplies shadow/highlight chars, but each
+one is now stamped on a hand-chosen row/column rather than an automatic
+1px bevel.
+
+Rebuilt on this technique: `buildHumanoid` (Kage — a full hood/mask
+silhouette instead of a skin-colored head with a headband, a hand-tapered
+hood-tail and hip sash streamer, a sword hilt slung over the shoulder, and
+a staircased diagonal arm+blade for every attack pose instead of a
+horizontal bar), `buildMongoose` (Rikki — staircased pointed ears/snout and
+a bushy hand-curved tail with a pale tip instead of stacked same-width
+tail segments), and `buildNaga`/`buildConstrictorNaga`/`buildMambaNaga`
+(the whole Snake Army — a real flared cobra-hood silhouette painted as
+wide "wing" rows behind a narrower head, instead of two blocky side panels,
+and a hand-staircased S-curve coiled tail instead of three stacked
+same-shape segments; Constrictor's hood/tail are simply wider versions of
+the same technique, and Mamba's reuses Naga's torso/tail rows verbatim per
+its own original design intent, only the head differs).
+
+Also retuned `PALETTE` in `gfx.js` (deep indigo instead of blue-grey for
+`d`, blood red instead of primary red for `r`, olive-jade instead of
+bright green for `g`/`G`, warm rust/tan instead of flat brown for `n`/`N`)
+to match the moodier reference concept art, since every rig's ramp derives
+from these hexes at module-load time.
+
+Caught mid-pass: `MAMBA_BODY`'s `bodyColor` was `'k'` — the reserved near-
+black outline char — so `getMaterialRamp('k')` shaded an already-near-black
+base to an even-darker shadow, and the whole rig rendered as a solid black
+silhouette with no visible internal form (invisible in the old rect-based
+version too, just less obviously wrong at a glance). Fixed to `'d'`.
+
+Verified via a standalone offscreen-canvas harness (every idle/walk/attack
+frame of all 7 rigs at 6x zoom) and a real Playwright-driven playthrough
+(title → character select → gameplay, walk + attack) with console-error
+capture — zero errors, all frames render with the intended silhouette.
+
+Not yet redone in this v2 pass: `buildFangBoss` and the other bosses, and
+the 36 hand-typed tile/projectile/icon sprites — same follow-up scope as
+the v1 Step 7 note above.
 
 ## Sequencing recommendation
 

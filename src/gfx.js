@@ -1,22 +1,29 @@
 // Pixel-art decoder, palette, and draw helpers.
 
+// Retuned for the "genuinely interesting pixel art" redesign pass: cooler
+// deep-indigo ninja gi, blood-red trim, and olive-jade serpent scales
+// instead of the earlier flat primary-color placeholders — matching the
+// bamboo-forest/temple concept art's palette instead of a generic 16-color
+// swatch. Every rig's ramp (shadow/highlight) derives from these hexes at
+// module-load time (getMaterialRamp), so retuning here reshades everything
+// that already uses these base chars with no other code changes.
 export const PALETTE = {
   '.': null,        // transparent
-  'k': '#0d0d15',   // near-black outline
+  'k': '#0b0b12',   // near-black outline
   'w': '#f4f4f4',   // white
-  'r': '#d03030',   // red
-  'o': '#f08030',   // orange
-  'y': '#f8d848',   // yellow
-  'g': '#4ca832',   // green
-  'G': '#1f6b1f',   // dark green (snake bodies)
-  'b': '#3050c8',   // blue
-  'c': '#68c8f0',   // cyan
-  'p': '#9040a8',   // purple
-  'n': '#8b5a2b',   // brown (mongoose fur)
-  'N': '#c08850',   // light brown
-  's': '#f0c090',   // skin
-  'd': '#404058',   // dark grey
-  'l': '#9090a8',   // light grey
+  'r': '#a8202e',   // blood red (sashes, banners, blood)
+  'o': '#e0812f',   // ember orange (torches, sidewinder bands)
+  'y': '#e8c34a',   // gold (accents, sidewinder scales)
+  'g': '#5c8f3e',   // jade green (snake scales)
+  'G': '#233d1e',   // deep forest green (snake shadow bodies)
+  'b': '#2c4c8c',   // blue
+  'c': '#5fb8c9',   // teal cyan (mamba/cobra accents)
+  'p': '#5c3f8c',   // violet (spitting cobra hood)
+  'n': '#9c5a2a',   // rust brown (mongoose fur)
+  'N': '#d9a35c',   // warm tan (mongoose highlight fur)
+  's': '#e8b98a',   // skin
+  'd': '#232a45',   // deep indigo (ninja gi, night stone)
+  'l': '#8f97ab',   // steel grey (armor, blades)
 };
 
 // --- Phase 0: per-material tone ramps -----------------------------------
