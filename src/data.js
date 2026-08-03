@@ -1,5 +1,36 @@
 // Every tunable number in the game lives here. No magic numbers elsewhere.
 
+// --- Balance pass notes (§3 Commit 32) --------------------------------------
+// Verified by automated play rather than hand-tuned blind, since real human
+// playtesting isn't available in this environment. Findings, for whoever
+// tunes this next:
+//
+// 1. No enemy combination can chain-stun a player to zero with no chance to
+//    act. Simulated a fully passive (zero-input) player against the max 4
+//    active enemies, both with the weakest mix (2x Viper Grunt + 2x
+//    Sidewinder, 20 real seconds) and the hardest-hitting mix (2x Mamba
+//    Ninja + Constrictor + Spitting Cobra, 25 seconds): the longest
+//    continuous stretch without a free frame was a single hit's own
+//    KNOCKBACK.HURT_FRAMES window (16 frames / 6 HP) — nothing chains.
+//    The only death in either run came from Constrictor's squeeze, which is
+//    intentionally escapable by mashing attack and wasn't tested with any
+//    escape input at all (an actually-passive player deserves to lose to it).
+// 2. The reverse also holds and is worth knowing about: a player who lands a
+//    clean combo can stagger-lock an enemy (including bosses) for a real
+//    stretch, since a non-finisher hit sets hurtTimer for the FULL
+//    KNOCKBACK.HURT_FRAMES and Entity.update() doesn't run the target's own
+//    AI at all while hurtTimer/hitstopTimer is active — repeated connecting
+//    hits keep refreshing that window. This is standard beat-em-up feel
+//    (aggression is rewarded with reduced retaliation), not a bug, and it
+//    means a genuinely skilled player clears fights faster than a
+//    conservative estimate would suggest.
+// 3. Stage 1 pacing (§3 Commit 22's wave layout: locked waves at x=220/600,
+//    open wave at 980, boss at 1150) estimates to roughly the 3-minute
+//    target: ~10-15s of pure walking at Kage/Rikki's speeds, plus wave/boss
+//    fights scaled by their combined HP against combo DPS. No changes were
+//    clearly warranted by the evidence gathered above, so none were made —
+//    forcing a number to move without a concrete reason would be as likely
+//    to hurt balance as help it.
 export const SCREEN = {
   W: 256,
   H: 224,
@@ -92,6 +123,7 @@ export const GRAB = {
   THROW_FRAMES: 16,        // frames the throw travel takes to cover grabThrow.distance
   THROWN_COLLISION_DAMAGE: 10,
   GRAB_WALK_SPEED_MULT: 0.6, // slower than normal walk while dragging a target
+  MAX_HOLD_FRAMES: 150,    // 2.5s — auto-releases a forgotten grab (playtest fix)
 };
 
 // Hit reactions (§2 Commit 10): knockback impulses and hitstun timing.

@@ -1,0 +1,125 @@
+// Lightweight particle system (§3 Commit 31): impact sparks, landing/walk
+// dust, defeat poofs, and per-stage ambient particles (falling leaves,
+// embers, dust motes). Particles are plain colored rects — no sprite art —
+// and hard-capped so a chaotic fight can't tank the framerate or turn into
+// visual noise.
+
+import { SCREEN } from './data.js';
+
+const MAX_PARTICLES = 100;
+const MAX_AMBIENT = 40;
+
+let particles = []; // world-space: { x, y, z, vx, vy, life, maxLife, color, size }
+let ambientParticles = []; // screen-space, independent of camera/world position
+
+function spawn(p) {
+  if (particles.length >= MAX_PARTICLES) particles.shift();
+  particles.push(p);
+}
+
+// --- World-space effects, positioned/projected like any other entity -------
+
+export function spawnImpactSparks(x, y, z, color = '#f8d848') {
+  for (let i = 0; i < 5; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 0.6 + Math.random() * 1.2;
+    spawn({
+      x, y: y + 8, z, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * 0.6,
+      life: 10 + Math.random() * 6, maxLife: 16, color, size: 1,
+    });
+  }
+}
+
+export function spawnDust(x, z, count = 3) {
+  for (let i = 0; i < count; i++) {
+    spawn({
+      x: x + (Math.random() * 8 - 4), y: 0, z: z + (Math.random() * 4 - 2),
+      vx: Math.random() * 0.6 - 0.3, vy: 0.3 + Math.random() * 0.3,
+      life: 14 + Math.random() * 8, maxLife: 22, color: '#9090a8', size: 1,
+    });
+  }
+}
+
+export function spawnDefeatPoof(x, y, z) {
+  for (let i = 0; i < 8; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 0.4 + Math.random() * 0.8;
+    spawn({
+      x, y: y + 10, z, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * 0.5 + 0.3,
+      life: 16 + Math.random() * 10, maxLife: 26, color: '#d0d0d8', size: 2,
+    });
+  }
+}
+
+// Call once per logic frame, regardless of scene state — ages/moves every
+// world-space particle.
+export function tickParticles() {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life--;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+// Projects through the same camera/floor rule every entity uses (§1.1's
+// screenX = x - camera.x, screenY = floorTop + z - y).
+export function drawParticles(ctx, camera, floorTop) {
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(Math.round(p.x - camera.x), Math.round(floorTop + p.z - p.y), p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// --- Ambient background particles ------------------------------------------
+// Pure screen-space atmosphere, independent of camera/world position —
+// falling leaves (forest), rising embers (fortress), drifting dust motes
+// (rooftops/temple). One low spawn rate per stage keeps this from ever
+// reading as noisy.
+
+const AMBIENT_STYLES = {
+  'Moonlit Rooftops': { color: '#9090a8', vyRange: [0.15, 0.3], vxRange: [-0.05, 0.05], rate: 0.02 },
+  'Bamboo Forest': { color: '#4ca832', vyRange: [0.2, 0.4], vxRange: [-0.3, 0.1], rate: 0.05 },
+  'Serpent Temple': { color: '#f08030', vyRange: [-0.1, 0.1], vxRange: [-0.05, 0.05], rate: 0.02 },
+  'The Coil Fortress': { color: '#d03030', vyRange: [-0.5, -0.2], vxRange: [-0.1, 0.1], rate: 0.06 },
+};
+
+function lerpRange([lo, hi]) {
+  return lo + Math.random() * (hi - lo);
+}
+
+// Call once per logic frame during gameplay, passing the current stage's
+// name (keys AMBIENT_STYLES above — unknown names simply spawn nothing).
+export function tickAmbientParticles(stageName) {
+  const style = AMBIENT_STYLES[stageName];
+  if (style && ambientParticles.length < MAX_AMBIENT && Math.random() < style.rate) {
+    ambientParticles.push({
+      x: Math.random() * SCREEN.W,
+      y: Math.random() * SCREEN.H * 0.6,
+      vx: lerpRange(style.vxRange),
+      vy: lerpRange(style.vyRange),
+      life: 200 + Math.random() * 200,
+      color: style.color,
+    });
+  }
+
+  for (let i = ambientParticles.length - 1; i >= 0; i--) {
+    const p = ambientParticles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life--;
+    if (p.life <= 0 || p.y < -4 || p.y > SCREEN.H + 4) ambientParticles.splice(i, 1);
+  }
+}
+
+export function drawAmbientParticles(ctx) {
+  for (const p of ambientParticles) {
+    ctx.globalAlpha = Math.min(1, p.life / 60);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+  }
+  ctx.globalAlpha = 1;
+}

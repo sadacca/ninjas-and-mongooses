@@ -63,7 +63,14 @@ export class Entity {
     }
 
     if (this.beingGrabbed) {
-      return; // position/state is driven by the grabber each frame
+      // Position/state is driven by the grabber each frame, but timers that
+      // age every frame regardless of state (hit flash in particular) must
+      // still decay here — otherwise a target hit right before being grabbed
+      // stays stuck flashing white for the whole grab (mirrors the
+      // squeezedBy branch below, which already does this).
+      if (this.hitFlashTimer > 0) this.hitFlashTimer--;
+      this.postPhysics(dt);
+      return;
     }
 
     if (this.squeezedBy) {

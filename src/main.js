@@ -2,7 +2,7 @@
 // (§3 Commit 27): Title -> Select -> Gameplay -> (Paused/Stage Clear/Game
 // Over) -> Victory.
 
-import { tickInput, pollGamepads, getActionState, justPressed } from './input.js';
+import { tickInput, pollGamepads, getActionState, justPressed, hasRealInputThisFrame } from './input.js';
 import { depthSort, Projectile, Breakable, Pickup } from './entity.js';
 import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL, SPAWN, SUPER, PICKUP, HUD, SCORE } from './data.js';
 import { Player } from './player.js';
@@ -18,9 +18,13 @@ import { drawHud, registerComboHit, tickCombos, getComboMultiplier } from './hud
 import * as audio from './audio.js';
 import {
   Scene, createSelectState, updateSelect, drawTitle, drawSelect, drawPauseOverlay,
-  drawStageClear, drawGameOver, drawVictory, CONTINUE_SECONDS, MAX_CONTINUES, STAGE_CLEAR_FRAMES,
+  drawStageClear, drawGameOver, drawVictory, drawCredits, drawDemoLabel,
+  CONTINUE_SECONDS, MAX_CONTINUES, STAGE_CLEAR_FRAMES,
+  ATTRACT_IDLE_FRAMES, ATTRACT_MAX_FRAMES, CREDITS_AUTO_ADVANCE_FRAMES,
 } from './scenes.js';
 import { topHighScore, recordHighScore } from './scores.js';
+import { tickParticles, drawParticles, tickAmbientParticles, drawAmbientParticles, spawnDefeatPoof } from './particles.js';
+import { driveAttractBot, releaseAttractBot } from './attract.js';
 
 // Browser autoplay policy: the AudioContext can only start after a user
 // gesture. Fires once, whichever comes first (§3 Commit 26).
@@ -65,6 +69,12 @@ let stageClearTimer = 0;
 let gameOverTimer = 0;
 let continuesLeft = MAX_CONTINUES;
 let cachedHighScore = topHighScore(); // refreshed whenever a run ends (returnToTitle())
+
+// Attract mode and credits (§3 Commit 33).
+let titleIdleTimer = 0;
+let attractTimer = 0;
+let attractMode = false; // true only while Scene.ATTRACT is (or was) driving player1
+let creditsTimer = 0;
 
 // --- Gameplay world state (created/reset by loadStage(), §3 Commit 27) ------
 let camera = null;
@@ -186,7 +196,12 @@ function tryJoinPlayer2() {
 
 function resolveCombat() {
   for (const attacker of entities) {
-    if (!attacker.hitboxActive) continue;
+    // takeDamage() sets `alive = false` on a killing blow but never clears
+    // hitboxActive — without this check, a corpse keeps its last active
+    // swing "live" and can land a surprise ghost hit on anyone it hadn't
+    // already hit, for as long as it lingers before cleanupDead() removes
+    // it (playtest fix).
+    if (!attacker.hitboxActive || !attacker.alive) continue;
     const hitbox = getAttackHitbox(attacker, getReach(attacker));
     // Friendly fire is off: players never hit each other (§3 Commit 20).
     const targets = entities.filter((e) => e !== attacker && !(attacker instanceof Player && e instanceof Player));
@@ -196,12 +211,14 @@ function resolveCombat() {
       const damage = attacker.currentAttackDamage();
       applyHit(target, attacker, damage, { finisher: !!attacker.attackKnocksDown });
       const killedEnemy = target instanceof Enemy && !target.alive;
-      if (killedEnemy) audio.sfxEnemyDeath();
+      if (killedEnemy) {
+        audio.sfxEnemyDeath();
+        spawnDefeatPoof(target.x, target.y, target.z);
+      }
       // Super meter fills 1% per point of damage dealt (§3 Commit 19).
       if (attacker instanceof Player) {
         attacker.superMeter = Math.min(SUPER.METER_MAX, attacker.superMeter + damage);
         registerComboHit(attacker); // §2.9 combo counter, shown in the HUD
-        console.log('DEBUG player hit', { killedEnemy, targetAlive: target.alive, points: target.points, mult: getComboMultiplier(attacker), scoreBefore: attacker.score });
         // Score for damage (§3 Commit 30): a kill awards the enemy's point
         // value, scaled by whatever combo tier this hit just reached.
         if (killedEnemy) attacker.score += target.points * getComboMultiplier(attacker);
@@ -215,7 +232,7 @@ function resolveThrownCollisions() {
     if (!thrownEntity.thrown) continue;
     for (const other of entities) {
       if (other === thrownEntity || other === thrownEntity.thrownBy) continue;
-      if (!other.alive || other.invincible) continue;
+      if (!other.alive || other.invincible || other.beingGrabbed) continue;
       if (boxesOverlap(getHurtbox(thrownEntity), getHurtbox(other))) {
         other.takeDamage(GRAB.THROWN_COLLISION_DAMAGE);
         other.hitFlashTimer = FEEL.HIT_FLASH_FRAMES;
@@ -314,6 +331,12 @@ function updateWaveDirector() {
       if (currentBossGroup.every((b) => !b.alive)) {
         unlockCamera(stage);
         currentBossGroup = [];
+        // A boss kill is a satisfying place to end the demo (§3 Commit 33)
+        // rather than actually running the real stage-clear/victory flow.
+        if (attractMode) {
+          endAttractMode();
+          return;
+        }
         awardStageClearBonus();
         // Boss down: either the next stage's Stage Clear banner, or, if
         // this was the last stage in STAGES, Victory (§3 Commit 27).
@@ -444,7 +467,7 @@ function resolveProjectiles() {
     if (!(p instanceof Projectile) || p.destroyed) continue;
 
     for (const attacker of entities) {
-      if (attacker === p || attacker === p.owner || !attacker.hitboxActive) continue;
+      if (attacker === p || attacker === p.owner || !attacker.hitboxActive || !attacker.alive) continue;
       const hitbox = getAttackHitbox(attacker, getReach(attacker));
       if (boxesOverlap(hitbox, getHurtbox(p))) {
         p.destroyed = true;
@@ -454,7 +477,7 @@ function resolveProjectiles() {
     if (p.destroyed) continue;
 
     for (const other of entities) {
-      if (other === p || other === p.owner || !other.alive || other.invincible) continue;
+      if (other === p || other === p.owner || !other.alive || other.invincible || other.beingGrabbed) continue;
       if (other instanceof Projectile) continue;
       if (boxesOverlap(getHurtbox(p), getHurtbox(other))) {
         applyHit(other, p, p.damage, { finisher: false });
@@ -481,7 +504,7 @@ function resolveSuperEffects() {
     const effect = p.pendingSuperEffect;
     p.pendingSuperEffect = null;
 
-    let targets = entities.filter((e) => e instanceof Enemy && e.alive);
+    let targets = entities.filter((e) => e instanceof Enemy && e.alive && !e.beingGrabbed);
     if (effect.mode === 'nearest') {
       targets = targets
         .sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))
@@ -511,18 +534,14 @@ function allPlayersOut() {
   return active.length > 0 && active.every((p) => !p.alive && p.lives <= 0);
 }
 
-function updateGameplayScene(dt) {
-  const didJoin = tryJoinPlayer2();
-
-  // The same keypress that just brought P2 in shouldn't also pause the game
-  // (see tryJoinPlayer2()'s note on the shared Enter key) — skip the pause
-  // check entirely for that one frame.
-  if (!didJoin && (justPressed(1, 'start') || justPressed(2, 'start'))) {
-    scene = Scene.PAUSED;
-    return;
-  }
-
+// The core simulation step, shared by real gameplay and attract mode (§3
+// Commit 33) — entity updates, combat resolution, wave director, camera,
+// feel timers. Scene-specific concerns (pause, join, game-over) stay in
+// each caller.
+function stepGameplayWorld(dt) {
   stageFrameTimer++;
+  tickParticles();
+  tickAmbientParticles(stage.name);
   const grabCandidates = entities.filter((e) => !(e instanceof Player)); // friendly fire off: never grab a teammate
   for (const e of entities) {
     if (e instanceof Player) e.setGrabCandidates(grabCandidates);
@@ -542,9 +561,39 @@ function updateGameplayScene(dt) {
   updateSpawns();
   cleanupDead();
   updateCamera(camera, stage, [player1, player2], SCREEN.W);
+  clampPlayersToScreen();
   tickShake();
   tickFlash();
   tickCombos([player1, player2]);
+}
+
+// Keeps players from running off the visible screen (playtest fix) — bounds
+// them to the current camera viewport, same as any beat-em-up's invisible
+// side walls. Runs after updateCamera() so it clamps against this frame's
+// actual camera position, and naturally respects stage bounds too, since
+// the camera itself is already clamped to [0, stage.width - screenW].
+function clampPlayersToScreen() {
+  const margin = 4;
+  for (const p of [player1, player2]) {
+    if (!p) continue;
+    const minX = camera.x + p.w / 2 + margin;
+    const maxX = camera.x + SCREEN.W - p.w / 2 - margin;
+    p.x = Math.max(minX, Math.min(maxX, p.x));
+  }
+}
+
+function updateGameplayScene(dt) {
+  const didJoin = tryJoinPlayer2();
+
+  // The same keypress that just brought P2 in shouldn't also pause the game
+  // (see tryJoinPlayer2()'s note on the shared Enter key) — skip the pause
+  // check entirely for that one frame.
+  if (!didJoin && (justPressed(1, 'start') || justPressed(2, 'start'))) {
+    scene = Scene.PAUSED;
+    return;
+  }
+
+  stepGameplayWorld(dt);
 
   if (scene === Scene.GAMEPLAY && allPlayersOut()) {
     scene = Scene.GAME_OVER;
@@ -558,7 +607,52 @@ function updateTitleScene() {
   if (justPressed(1, 'start') || justPressed(2, 'start')) {
     selectState = createSelectState();
     scene = Scene.SELECT;
+    return;
   }
+
+  // Attract mode after being idle a while (§3 Commit 33). Any real device
+  // input resets the idle clock; the demo bot's own synthetic presses never
+  // reach hasRealInputThisFrame(), so this only fires from real inactivity.
+  titleIdleTimer = hasRealInputThisFrame() ? 0 : titleIdleTimer + 1;
+  if (titleIdleTimer >= ATTRACT_IDLE_FRAMES) startAttractMode();
+}
+
+// Boots a real (if bot-driven) Stage 1 session to show off actual gameplay
+// on the title screen. Ends on real input, a boss kill, or a time cap —
+// never touches high scores, since it isn't a real run.
+function startAttractMode() {
+  attractMode = true;
+  attractTimer = 0;
+  player1 = new Player('kage', 1, { x: 120, z: 24 });
+  player1.invincible = true; // the demo is for show, not a real (losable) run
+  player2 = null;
+  loadStage(0);
+  scene = Scene.ATTRACT;
+}
+
+function endAttractMode() {
+  releaseAttractBot(player1);
+  attractMode = false;
+  titleIdleTimer = 0;
+  scene = Scene.TITLE;
+  player1 = null;
+  player2 = null;
+  entities = [];
+}
+
+function updateAttractScene(dt) {
+  if (hasRealInputThisFrame()) {
+    endAttractMode();
+    return;
+  }
+  attractTimer++;
+  if (attractTimer >= ATTRACT_MAX_FRAMES) {
+    endAttractMode();
+    return;
+  }
+
+  driveAttractBot(player1, entities);
+  stepGameplayWorld(dt);
 }
 
 function updateSelectScene() {
@@ -589,7 +683,17 @@ function updateGameOverScene() {
 
 function updateVictoryScene() {
   audio.playMusic('title');
-  if (justPressed(1, 'start') || (player2 && justPressed(2, 'start'))) returnToTitle();
+  if (justPressed(1, 'start') || (player2 && justPressed(2, 'start'))) {
+    scene = Scene.CREDITS;
+    creditsTimer = CREDITS_AUTO_ADVANCE_FRAMES;
+  }
+}
+
+function updateCreditsScene() {
+  creditsTimer--;
+  if (justPressed(1, 'start') || (player2 && justPressed(2, 'start')) || creditsTimer <= 0) {
+    returnToTitle();
+  }
 }
 
 function update(dt) {
@@ -602,6 +706,8 @@ function update(dt) {
     case Scene.STAGE_CLEAR: updateStageClearScene(); break;
     case Scene.GAME_OVER: updateGameOverScene(); break;
     case Scene.VICTORY: updateVictoryScene(); break;
+    case Scene.CREDITS: updateCreditsScene(); break;
+    case Scene.ATTRACT: updateAttractScene(dt); break;
   }
   // Must run last: ages the buffer and clears justPressed()'s one-frame
   // flag after every scene has had a chance to read this frame's input.
@@ -659,6 +765,7 @@ function drawBossHealthBar(bossGroup) {
 // on top of a frozen fight (Paused/Stage Clear/Game Over/Victory).
 function renderGameplayWorld() {
   drawStage(ctx, stage, camera.x, SCREEN.W, SCREEN.H);
+  drawAmbientParticles(ctx); // background atmosphere, behind everything (§3 Commit 31)
 
   // Floor band guide.
   ctx.strokeStyle = '#404058';
@@ -674,6 +781,8 @@ function renderGameplayWorld() {
       drawSprite(ctx, e.getSprite(), pos.x - e.w / 2, pos.y - e.h, flip);
     }
   }
+
+  drawParticles(ctx, camera, FLOOR.TOP); // impact sparks, dust, defeat poofs
 
   if (debugBoxes) {
     for (const e of entities) {
@@ -716,12 +825,15 @@ function render() {
     drawTitle(ctx, SCREEN.W, SCREEN.H, titleBlinkTimer, cachedHighScore);
   } else if (scene === Scene.SELECT) {
     drawSelect(ctx, SCREEN.W, SCREEN.H, selectState);
+  } else if (scene === Scene.CREDITS) {
+    drawCredits(ctx, SCREEN.W, SCREEN.H);
   } else {
     renderGameplayWorld();
     if (scene === Scene.PAUSED) drawPauseOverlay(ctx, SCREEN.W, SCREEN.H);
     else if (scene === Scene.STAGE_CLEAR) drawStageClear(ctx, SCREEN.W, SCREEN.H, stage.name);
     else if (scene === Scene.GAME_OVER) drawGameOver(ctx, SCREEN.W, SCREEN.H, continuesLeft, Math.max(0, Math.ceil(gameOverTimer / 60)));
     else if (scene === Scene.VICTORY) drawVictory(ctx, SCREEN.W, SCREEN.H);
+    else if (scene === Scene.ATTRACT) drawDemoLabel(ctx, SCREEN.W);
   }
 
   const flashAlpha = getFlashAlpha();
