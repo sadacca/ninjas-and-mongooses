@@ -122,10 +122,10 @@ function capitalize(s) {
 export class Enemy extends Entity {
   constructor(typeId, opts = {}) {
     // Bosses pass their own cfg (from BOSSES, not ENEMIES) and size (§3 Commit 24).
-    // Default 18x26 matches buildNaga()'s canvas — every regular Snake Army
+    // Default 22x30 matches buildNaga()'s canvas — every regular Snake Army
     // grunt is a naga, not a humanoid (Phase 1).
     const cfg = opts.cfg ?? ENEMIES[typeId];
-    super({ x: opts.x ?? 0, z: opts.z ?? 24, w: opts.w ?? 18, h: opts.h ?? 26, facing: opts.facing ?? -1 });
+    super({ x: opts.x ?? 0, z: opts.z ?? 24, w: opts.w ?? 22, h: opts.h ?? 30, facing: opts.facing ?? -1 });
     this.typeId = typeId;
     this.cfg = cfg;
     // Summoned enemies (Fang's grunts) can spawn at a fraction of full HP.
@@ -609,7 +609,7 @@ export class MambaNinjaEnemy extends Enemy {
 
 export class FangBoss extends Enemy {
   constructor(opts = {}) {
-    super('fang', { ...opts, cfg: BOSSES.fang, w: 36, h: 52 });
+    super('fang', { ...opts, cfg: BOSSES.fang, w: 44, h: 60 });
     this.isBoss = true;
     this.name = BOSSES.fang.name;
     this.aiState = 'entrance';
@@ -740,7 +740,7 @@ export class FangBoss extends Enemy {
 
 export class TwinViperBoss extends Enemy {
   constructor(opts = {}) {
-    super('twinVipers', { ...opts, cfg: BOSSES.twinVipers, w: 18, h: 26 });
+    super('twinVipers', { ...opts, cfg: BOSSES.twinVipers, w: 22, h: 30 });
     this.isBoss = true;
     this.name = BOSSES.twinVipers.name;
     this.aiState = 'entrance';
@@ -818,7 +818,7 @@ export class TwinViperBoss extends Enemy {
 
 export class NagaPriestessBoss extends Enemy {
   constructor(opts = {}) {
-    super('nagaPriestess', { ...opts, cfg: BOSSES.nagaPriestess, w: 36, h: 52 });
+    super('nagaPriestess', { ...opts, cfg: BOSSES.nagaPriestess, w: 44, h: 60 });
     this.isBoss = true;
     this.name = BOSSES.nagaPriestess.name;
     this.aiState = 'entrance';
@@ -951,7 +951,7 @@ export class NagaPriestessBoss extends Enemy {
 
 export class GeneralOuroborosBoss extends Enemy {
   constructor(opts = {}) {
-    super('generalOuroboros', { ...opts, cfg: BOSSES.generalOuroboros, w: 36, h: 52 });
+    super('generalOuroboros', { ...opts, cfg: BOSSES.generalOuroboros, w: 44, h: 60 });
     this.isBoss = true;
     this.name = BOSSES.generalOuroboros.name;
     this.aiState = 'entrance';

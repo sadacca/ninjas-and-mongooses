@@ -79,24 +79,30 @@ just refined rectangles. Rikki and the whole Snake Army were recolored
 humanoids before this pass — "block people" in fur/scale-colored paint —
 which undercut the game's own premise.
 
-- `buildHumanoid()` (Kage only, 16x24): rounded head corners, angled
-  shoulders, and tapered feet via corner-clipping before
+- `buildHumanoid()` (Kage only, 16x24 -> 18x26): rounded head corners,
+  angled shoulders, and tapered feet via corner-clipping before
   `outlineSilhouette()` runs.
-- New `buildMongoose()` (Rikki, 18x26): rounded ears, a protruding snout,
-  an elongated torso, digitigrade legs, and a trailing tail — a genuine
-  animal silhouette, not a recolored Kage.
+- New `buildMongoose()` (Rikki, 16x24 -> 18x26 -> 22x30): rounded ears, a
+  protruding snout, an elongated torso, digitigrade legs, and a trailing
+  tail — a genuine animal silhouette, not a recolored Kage.
 - New `buildNaga()` (the whole Snake Army — `viperGrunt`, `sidewinder`,
   `constrictor`, `spittingCobra`, `mambaNinja`, and bosses Fang, Twin
-  Vipers, Naga Priestess, General Ouroboros — 18x26, bosses scaled 2x to
-  36x52): a flared cobra hood instead of hair/ears, and no leg pair at
-  all — `legPhase` leans a tapering three-segment coiled tail left/right
-  instead of stepping, so "walking" reads as a slither.
-- Rikki and the Snake Army's hitbox/canvas grew from 16x24 to 18x26
-  (bosses 36x52, up from 32x48; Twin Vipers 18x26, up from 16x24) so the
-  animalistic cast reads as physically bulkier next to Kage's unchanged
-  16x24 frame — a genuine size tell between the humanoid ninja and
-  everything animal-coded, not just a palette difference. Verified this
-  doesn't desync floor contact: `drawSprite`'s anchor
+  Vipers, Naga Priestess, General Ouroboros — 16x24 -> 18x26 -> 22x30,
+  bosses scaled 2x to 44x60): a flared cobra hood instead of hair/ears,
+  and no leg pair at all — `legPhase` leans a tapering three-segment
+  coiled tail left/right instead of stepping, so "walking" reads as a
+  slither.
+- Went through two size passes in this phase, not one: 16x24 -> 18x26 for
+  everyone, then a second bump — Kage 18x26 (unchanged from pass one),
+  Rikki/Snake Army 18x26 -> 22x30 (bosses 36x52 -> 44x60, Twin Vipers
+  18x26 -> 22x30) — specifically to widen the size gap between the
+  humanoid and animal-coded casts and give the animal-specific features
+  (ears, snout, hood, tail) more room to read clearly. Confirmed via
+  screenshot that the second pass materially improved legibility over the
+  first. Each part's rect dimensions were hand-grown for the new canvas,
+  not just padded with transparent margin — canvas size alone doesn't
+  make a silhouette look bigger; the painted shapes have to grow too.
+- Both passes verified floor contact stays synced: `drawSprite`'s anchor
   (`pos.x - e.w/2, pos.y - e.h`) is keyed off the entity's hitbox, and the
   new canvas sizes were kept equal to the new hitbox sizes, same as the
   original 16x24 pairing.
@@ -144,6 +150,61 @@ which undercut the game's own premise.
 - Payoff: cheap relative to the other phases, disproportionate improvement
   to "finished game" feel.
 
+### Phase 5 — Double the native pixel budget (proposed, not started)
+**LOE: L (bigger than any phase above — touches gameplay-feel code, not
+just art).** Requested after Phase 1's second size bump still left
+characters feeling short on room for detail; the next lever beyond
+"grow the sprite canvas again" is giving every sprite more raw pixels to
+draw with in the first place.
+
+**Why this is a different kind of change than Phases 0-4.** This codebase
+has no separate "world units" vs. "render pixels" layer — a pixel *is*
+the unit system. `SCREEN.W/H` (256x224), every sprite's canvas, every
+entity's hitbox `w`/`h`, `PHYSICS.GRAVITY`, jump/dash/walk speeds,
+`ATTACK.REACH`, `GRAB_RANGE_X`, `HURTBOX_DEPTH`/`HITBOX_DEPTH` in
+combat.js, the camera clamp math in stage.js, and all 16x16 stage tiles
+are the same pixel-denominated numbers doing double duty as both "how it
+looks" and "how it plays." Doubling resolution without touching the rest
+would make old physics/reach constants read as numerically tiny against
+new, bigger sprites — a jump arc tuned for a 26px-tall Kage looks like a
+hop next to a 52px-tall Kage. So "double the pixels" is really "double
+every pixel-denominated constant in the game," not a sprite-only change.
+
+**Two ways to get there:**
+- **Full 2x rescale (recommended target).** Double `SCREEN.W/H` to
+  512x448, double every sprite's canvas *and* regrow every part's actual
+  dimensions (not padding — same lesson as Phase 1's second pass), double
+  every stage tile to 32x32, double every pixel constant in data.js
+  (`PHYSICS`, `ATTACK`, `GRAB`, `FLOOR`, boss ranges, etc.), double
+  `combat.js`'s hitbox/hurtbox depth constants, double HUD layout
+  constants in hud.js (`PANEL_W`, `PORTRAIT_W/H`, bar positions, `barX`
+  in main.js), and halve the CSS display scale in style.css (currently
+  3x pixel-perfect) so the game still fills the same on-screen size.
+  Preserves gameplay feel exactly (all ratios unchanged) while giving 4x
+  the pixel budget per sprite for real silhouette detail — fingers,
+  facial expression, cloth folds — not just smoother shading.
+- **Render-only upscale (lower value, rejected as the target).**
+  Subdivide each existing logical pixel into a 2x2 block for smoother
+  per-pixel shading, without touching any gameplay constant or the
+  logical sprite grid's part positions. Cheaper and zero gameplay risk,
+  but doesn't add new *silhouette* detail — only smoother shading within
+  shapes that are already fully committed. Since the ask driving Phases
+  0-1 was legibility of shape (ears, snout, hood, tail), not shading
+  smoothness, this path under-delivers on the actual goal.
+- **Payoff (full rescale):** every phase above becomes easier and higher-
+  ceiling — Phase 1's rigs get real limb/finger detail instead of single
+  rects, Phase 2's boss art gets room for actual unique silhouettes
+  instead of `scaleSprite()`, Phase 3's tiles get real texture instead of
+  stripes.
+- **Risk / sequencing note:** this should land as its own isolated
+  effort, not folded into art-polish work — it touches gameplay-feel code
+  directly (hitbox sizes, reach, physics constants), so it needs the same
+  regression pass a feel-tuning change would (debug hitbox overlay from
+  combat.js's `drawBox`, every attack's reach, jump arcs, camera clamping
+  at stage edges) before art work resumes on top of it. Recommended
+  sequencing: after Phase 2 (so boss art isn't redone twice) and before
+  Phase 3 (so tile art is authored once at the final resolution).
+
 ## Sequencing recommendation
 
 Start with Phase 0: lowest risk, no gameplay-code changes, validates the
@@ -155,8 +216,13 @@ Phases 1-2 — worth revisiting once Phase 0 is in and reviewed.
 
 ## Non-goals
 
-- No changes to hitboxes, timing, AI, or any other gameplay system.
-- No change to the 256x224 native resolution or pixel-perfect scaling.
+- No changes to hitboxes, timing, AI, or any other gameplay system —
+  except as Phase 5 explicitly scopes (a uniform 2x rescale that
+  preserves every ratio; not a feel change).
+- No change to the 256x224 native resolution or pixel-perfect scaling
+  outside of Phase 5, which is the one phase allowed to touch this, and
+  only as a full, isolated, regression-tested rescale — not a casual
+  resize alongside unrelated art work.
 - No dependency additions (no external sprite libraries/tools) — stays
   within the existing string-grid sprite pipeline unless a phase explicitly
   proposes otherwise.
