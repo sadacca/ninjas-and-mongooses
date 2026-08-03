@@ -33,13 +33,13 @@
 //    to hurt balance as help it.
 
 // Single source of truth for the game's world-space resolution (§4 Phase 5
-// migration plan). 1 = today's 256x224, unchanged. Every spatial constant
-// in this file should eventually derive from this rather than being an
-// independent literal, so a future resolution change is "change this one
-// number" instead of a multi-file manual pass — see the plan doc for the
-// step-by-step migration this is Step 1 of. Sprite-canvas dimensions in
-// sprites.js are a separate, not-yet-migrated concern (Step 5).
-export const WORLD_SCALE = 1;
+// migration plan). 1 = original 256x224; shipping at 3 (768x672) — every
+// spatial constant in this file and sprites.js's builders scale from this
+// one number (Phase 5 Steps 1-6), and 768px also happens to match style.css's
+// #game display cap exactly, so desktop viewports render at true 1:1 pixel
+// density with no browser-side scaling. See the plan doc for the migration
+// history and Step 7's ongoing art-detail pass.
+export const WORLD_SCALE = 3;
 
 // Marks a raw pixel or px/frame quantity as scaling with WORLD_SCALE (§4
 // Phase 5 Step 2). Deliberately NOT applied to frame counts, HP, damage,

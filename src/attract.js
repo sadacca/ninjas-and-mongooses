@@ -7,9 +7,11 @@
 import { setSynthetic } from './input.js';
 import { Enemy } from './enemy.js';
 import { Player } from './player.js';
+import { WORLD_SCALE } from './data.js';
 
-const ENGAGE_RANGE_X = 24;
-const ENGAGE_RANGE_Z = 12;
+const ENGAGE_RANGE_X = 24 * WORLD_SCALE;
+const ENGAGE_RANGE_Z = 12 * WORLD_SCALE;
+const Z_AIM_TOLERANCE = 3 * WORLD_SCALE; // demo bot's up/down aim deadzone
 
 function nearestThreat(player, entities) {
   let nearest = null;
@@ -50,13 +52,13 @@ export function driveAttractBot(player, entities) {
   }
 
   if (Math.abs(dx) <= ENGAGE_RANGE_X && Math.abs(dz) <= ENGAGE_RANGE_Z) {
-    if (dz > 3) setSynthetic(player.playerNum, 'down', true);
-    else if (dz < -3) setSynthetic(player.playerNum, 'up', true);
+    if (dz > Z_AIM_TOLERANCE) setSynthetic(player.playerNum, 'down', true);
+    else if (dz < -Z_AIM_TOLERANCE) setSynthetic(player.playerNum, 'up', true);
     setSynthetic(player.playerNum, 'attack', true);
   } else {
     setSynthetic(player.playerNum, dx > 0 ? 'right' : 'left', true);
-    if (dz > 3) setSynthetic(player.playerNum, 'down', true);
-    else if (dz < -3) setSynthetic(player.playerNum, 'up', true);
+    if (dz > Z_AIM_TOLERANCE) setSynthetic(player.playerNum, 'down', true);
+    else if (dz < -Z_AIM_TOLERANCE) setSynthetic(player.playerNum, 'up', true);
   }
 }
 

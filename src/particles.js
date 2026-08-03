@@ -4,7 +4,7 @@
 // and hard-capped so a chaotic fight can't tank the framerate or turn into
 // visual noise.
 
-import { SCREEN } from './data.js';
+import { SCREEN, WORLD_SCALE } from './data.js';
 import { drawSprite } from './gfx.js';
 import { HIT_SPARK, DUST_PUFF } from './sprites.js';
 
@@ -25,12 +25,15 @@ function spawn(p) {
 // polish) rather than plain colored rects — `frames`/`animFrame`/
 // `animTimer` drive their in-place animation the same way Projectile does.
 
+// Position offsets below scale with WORLD_SCALE; the small randomized
+// velocity magnitudes are left as authored per the migration plan's Step 4
+// (lower priority — cosmetic FX, a mismatch here is barely visible).
 export function spawnImpactSparks(x, y, z) {
   for (let i = 0; i < 5; i++) {
     const angle = Math.random() * Math.PI * 2;
     const speed = 0.6 + Math.random() * 1.2;
     spawn({
-      x, y: y + 8, z, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * 0.6,
+      x, y: y + 8 * WORLD_SCALE, z, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * 0.6,
       life: 10 + Math.random() * 6, maxLife: 16,
       frames: HIT_SPARK, animFrame: 0, animTimer: 0,
     });
@@ -40,7 +43,7 @@ export function spawnImpactSparks(x, y, z) {
 export function spawnDust(x, z, count = 3) {
   for (let i = 0; i < count; i++) {
     spawn({
-      x: x + (Math.random() * 8 - 4), y: 0, z: z + (Math.random() * 4 - 2),
+      x: x + (Math.random() * 8 - 4) * WORLD_SCALE, y: 0, z: z + (Math.random() * 4 - 2) * WORLD_SCALE,
       vx: Math.random() * 0.6 - 0.3, vy: 0.3 + Math.random() * 0.3,
       life: 14 + Math.random() * 8, maxLife: 22,
       frames: [DUST_PUFF], animFrame: 0, animTimer: 0,
@@ -53,7 +56,7 @@ export function spawnDefeatPoof(x, y, z) {
     const angle = Math.random() * Math.PI * 2;
     const speed = 0.4 + Math.random() * 0.8;
     spawn({
-      x, y: y + 10, z, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * 0.5 + 0.3,
+      x, y: y + 10 * WORLD_SCALE, z, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * 0.5 + 0.3,
       life: 16 + Math.random() * 10, maxLife: 26,
       frames: [DUST_PUFF], animFrame: 0, animTimer: 0,
     });
@@ -130,7 +133,7 @@ export function tickAmbientParticles(stageName) {
     p.x += p.vx;
     p.y += p.vy;
     p.life--;
-    if (p.life <= 0 || p.y < -4 || p.y > SCREEN.H + 4) ambientParticles.splice(i, 1);
+    if (p.life <= 0 || p.y < -4 * WORLD_SCALE || p.y > SCREEN.H + 4 * WORLD_SCALE) ambientParticles.splice(i, 1);
   }
 }
 

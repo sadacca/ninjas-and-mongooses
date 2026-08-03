@@ -4,7 +4,7 @@
 
 import { tickInput, pollGamepads, getActionState, justPressed, hasRealInputThisFrame } from './input.js';
 import { depthSort, Projectile, Breakable, Pickup } from './entity.js';
-import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL, SPAWN, SUPER, PICKUP, HUD, SCORE, ENEMY_AI } from './data.js';
+import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL, SPAWN, SUPER, PICKUP, HUD, SCORE, ENEMY_AI, WORLD_SCALE } from './data.js';
 import { Player } from './player.js';
 import { Enemy, createEnemy, updateAggressionGovernor } from './enemy.js';
 import { drawSprite, drawSpriteSilhouette } from './gfx.js';
@@ -42,6 +42,11 @@ canvas.width = SCREEN.W;
 canvas.height = SCREEN.H;
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
+
+// Canvas text doesn't scale with anything else automatically (§4 Phase 5
+// Step 4) — every font declaration in this file uses this instead of a
+// bare '8px monospace' literal.
+const HUD_FONT_SIZE = 8 * WORLD_SCALE;
 
 let accumulator = 0;
 let lastTime = performance.now();
@@ -131,11 +136,11 @@ function loadStage(idx) {
   spawnCounter = 0;
   stageFrameTimer = 0;
 
-  player1.x = 120; player1.z = 24; player1.facing = 1;
+  player1.x = 120 * WORLD_SCALE; player1.z = 24 * WORLD_SCALE; player1.facing = 1;
   player1.tookDamageThisStage = false;
   entities = [player1];
   if (player2) {
-    player2.x = 100; player2.z = 24; player2.facing = 1;
+    player2.x = 100 * WORLD_SCALE; player2.z = 24 * WORLD_SCALE; player2.facing = 1;
     player2.tookDamageThisStage = false;
     entities.push(player2);
   }
@@ -147,8 +152,8 @@ function loadStage(idx) {
 
 function startNewGame(p1CharId, p2CharId) {
   continuesLeft = MAX_CONTINUES;
-  player1 = new Player(p1CharId, 1, { x: 120, z: 24 });
-  player2 = p2CharId ? new Player(p2CharId, 2, { x: 100, z: 24 }) : null;
+  player1 = new Player(p1CharId, 1, { x: 120 * WORLD_SCALE, z: 24 * WORLD_SCALE });
+  player2 = p2CharId ? new Player(p2CharId, 2, { x: 100 * WORLD_SCALE, z: 24 * WORLD_SCALE }) : null;
   loadStage(0);
   scene = Scene.GAMEPLAY;
 }
@@ -189,7 +194,7 @@ function returnToTitle() {
 // justPressed(2,'start') at once.
 function tryJoinPlayer2() {
   if (player2 || !justPressed(2, 'start')) return false;
-  player2 = new Player('rikki', 2, { x: player1.x - 20, z: player1.z, facing: player1.facing });
+  player2 = new Player('rikki', 2, { x: player1.x - 20 * WORLD_SCALE, z: player1.z, facing: player1.facing });
   entities.push(player2);
   return true;
 }
@@ -298,8 +303,8 @@ function updateSpawns() {
     const typeId = spawnQueue.shift();
     const orbitSlot = nextFreeOrbitSlot();
     spawnCounter++;
-    const x = camera.x + SCREEN.W + 16 + (spawnCounter % 3) * 20;
-    const z = 6 + ((spawnCounter * 13) % 40);
+    const x = camera.x + SCREEN.W + 16 * WORLD_SCALE + (spawnCounter % 3) * (20 * WORLD_SCALE);
+    const z = 6 * WORLD_SCALE + ((spawnCounter * 13) % (40 * WORLD_SCALE));
     entities.push(createEnemy(typeId, { x, z, facing: -1, orbitSlot }));
   }
 }
@@ -367,16 +372,16 @@ function updateWaveDirector() {
       lockCamera(stage, camera);
       if (stage.boss.typeId === 'twinVipers') {
         // Two linked entities fought at once (§3 Commit 29) rather than one.
-        const a = createEnemy('twinVipers', { x: camera.x + SCREEN.W - 60, z: 16, facing: -1, orbitSlot: nextFreeOrbitSlot() });
-        const b = createEnemy('twinVipers', { x: camera.x + SCREEN.W - 30, z: 32, facing: -1, orbitSlot: nextFreeOrbitSlot() });
+        const a = createEnemy('twinVipers', { x: camera.x + SCREEN.W - 60 * WORLD_SCALE, z: 16 * WORLD_SCALE, facing: -1, orbitSlot: nextFreeOrbitSlot() });
+        const b = createEnemy('twinVipers', { x: camera.x + SCREEN.W - 30 * WORLD_SCALE, z: 32 * WORLD_SCALE, facing: -1, orbitSlot: nextFreeOrbitSlot() });
         a.partner = b;
         b.partner = a;
         currentBossGroup = [a, b];
         entities.push(a, b);
       } else {
         const boss = createEnemy(stage.boss.typeId, {
-          x: camera.x + SCREEN.W - 40,
-          z: 24,
+          x: camera.x + SCREEN.W - 40 * WORLD_SCALE,
+          z: 24 * WORLD_SCALE,
           facing: -1,
           orbitSlot: nextFreeOrbitSlot(),
         });
@@ -398,8 +403,8 @@ function updateWaveDirector() {
     lockedWaveEnemies = wave.enemies.map((typeId, i) => {
       const orbitSlot = nextFreeOrbitSlot();
       const e = createEnemy(typeId, {
-        x: camera.x + SCREEN.W - 20 - i * 20,
-        z: 6 + ((i * 13) % 40),
+        x: camera.x + SCREEN.W - 20 * WORLD_SCALE - i * (20 * WORLD_SCALE),
+        z: 6 * WORLD_SCALE + ((i * 13) % (40 * WORLD_SCALE)),
         facing: -1,
         orbitSlot,
       });
@@ -449,8 +454,8 @@ function spawnPendingSummons() {
     for (const spec of e.pendingSummons) {
       const orbitSlot = nextFreeOrbitSlot();
       entities.push(createEnemy(spec.typeId, {
-        x: e.x + (Math.random() < 0.5 ? -30 : 30),
-        z: 6 + Math.floor(Math.random() * 36),
+        x: e.x + (Math.random() < 0.5 ? -30 * WORLD_SCALE : 30 * WORLD_SCALE),
+        z: 6 * WORLD_SCALE + Math.floor(Math.random() * (36 * WORLD_SCALE)),
         facing: -1,
         orbitSlot,
         hpFraction: spec.hpFraction,
@@ -573,7 +578,7 @@ function stepGameplayWorld(dt) {
 // actual camera position, and naturally respects stage bounds too, since
 // the camera itself is already clamped to [0, stage.width - screenW].
 function clampPlayersToScreen() {
-  const margin = 4;
+  const margin = 4 * WORLD_SCALE;
   for (const p of [player1, player2]) {
     if (!p) continue;
     const minX = camera.x + p.w / 2 + margin;
@@ -623,7 +628,7 @@ function updateTitleScene() {
 function startAttractMode() {
   attractMode = true;
   attractTimer = 0;
-  player1 = new Player('kage', 1, { x: 120, z: 24 });
+  player1 = new Player('kage', 1, { x: 120 * WORLD_SCALE, z: 24 * WORLD_SCALE });
   player1.invincible = true; // the demo is for show, not a real (losable) run
   player2 = null;
   loadStage(0);
@@ -717,12 +722,12 @@ function update(dt) {
 const ACTIONS_ORDER = ['left', 'right', 'up', 'down', 'attack', 'jump', 'special', 'super', 'start'];
 
 function renderInputDebug() {
-  ctx.font = '8px monospace';
+  ctx.font = `${HUD_FONT_SIZE}px monospace`;
   for (const player of [1, 2]) {
     const state = getActionState(player);
     const active = ACTIONS_ORDER.filter((a) => state[a]);
     ctx.fillStyle = player === 1 ? '#68c8f0' : '#f08030';
-    ctx.fillText(`P${player}: ${active.join(',')}`, 4, 20 + player * 10);
+    ctx.fillText(`P${player}: ${active.join(',')}`, 4 * WORLD_SCALE, (20 + player * 10) * WORLD_SCALE);
   }
 }
 
@@ -731,15 +736,18 @@ function renderInputDebug() {
 // Takes the whole boss group so Twin Vipers (§3 Commit 29, two entities)
 // shows one combined bar rather than only tracking one of the pair.
 function drawBossHealthBar(bossGroup) {
-  const barX = 40;
-  const barY = 2;
-  const barW = SCREEN.W - 80;
-  const barH = 8;
+  const barX = 40 * WORLD_SCALE;
+  const barY = 2 * WORLD_SCALE;
+  const barW = SCREEN.W - 80 * WORLD_SCALE;
+  const barH = 8 * WORLD_SCALE;
 
   const hp = bossGroup.reduce((sum, b) => sum + Math.max(0, b.hp), 0);
   const maxHp = bossGroup.reduce((sum, b) => sum + b.maxHp, 0);
 
-  // Framed bar with end-cap posts, matching the player HUD bars (§4).
+  // Framed bar with end-cap posts, matching the player HUD bars (§4). The
+  // -2/-1/+4/+2/+1 frame/bevel offsets below are deliberately fixed
+  // hairlines, not world-space distances — same convention as hud.js's
+  // drawBar().
   ctx.fillStyle = '#000000';
   ctx.fillRect(barX - 2, barY - 2, barW + 4, barH + 4);
   ctx.fillStyle = '#68686f';
@@ -759,20 +767,23 @@ function drawBossHealthBar(bossGroup) {
   // Nameplate banner: a dark trapezoid-ish plate (wide bar + tapered end
   // wings) behind the boss name instead of bare text on the background.
   const name = bossGroup[0].name.toUpperCase();
-  const plateY = barY + barH + 3;
-  const plateH = 8;
-  const plateW = Math.max(40, name.length * 6 + 10);
+  const plateY = barY + barH + 3 * WORLD_SCALE;
+  const plateH = 8 * WORLD_SCALE;
+  // name.length * 6 + 10 estimates rendered text width at FONT_SIZE — scales
+  // alongside it (see HUD_FONT_SIZE below).
+  const plateW = Math.max(40 * WORLD_SCALE, name.length * (6 * WORLD_SCALE) + 10 * WORLD_SCALE);
   const plateX = SCREEN.W / 2 - plateW / 2;
+  const wingW = 6 * WORLD_SCALE;
   ctx.fillStyle = '#000000';
   ctx.fillRect(plateX, plateY, plateW, plateH);
-  ctx.fillRect(plateX - 6, plateY + 2, 6, plateH - 4);
-  ctx.fillRect(plateX + plateW, plateY + 2, 6, plateH - 4);
+  ctx.fillRect(plateX - wingW, plateY + 2, wingW, plateH - 4);
+  ctx.fillRect(plateX + plateW, plateY + 2, wingW, plateH - 4);
   ctx.fillStyle = '#3a0a0a';
   ctx.fillRect(plateX + 1, plateY + 1, plateW - 2, plateH - 2);
   ctx.fillStyle = '#d03030';
   ctx.fillRect(plateX + 1, plateY + 1, plateW - 2, 1);
 
-  ctx.font = '8px monospace';
+  ctx.font = `${HUD_FONT_SIZE}px monospace`;
   ctx.fillStyle = '#f4f4f4';
   ctx.textAlign = 'center';
   ctx.fillText(name, SCREEN.W / 2, plateY + plateH - 2);
@@ -825,15 +836,15 @@ function renderGameplayWorld() {
   // behind the F1 debug toggle — the real HUD (§3 Commit 25) covers what a
   // player actually needs to see.
   if (debugBoxes) {
-    ctx.font = '8px monospace';
+    ctx.font = `${HUD_FONT_SIZE}px monospace`;
     ctx.fillStyle = '#00ff00';
-    ctx.fillText(`FPS: ${fpsDisplay}`, 4, 70);
+    ctx.fillText(`FPS: ${fpsDisplay}`, 4 * WORLD_SCALE, 70 * WORLD_SCALE);
     const enemies = entities.filter((e) => e instanceof Enemy);
     const attacking = enemies.filter((e) => e.aiState === 'windup' || e.aiState === 'attack').length;
     ctx.fillStyle = '#f0c090';
-    ctx.fillText(`Enemies active: ${enemies.length} attacking: ${attacking} queued: ${spawnQueue.length}`, 4, 80);
+    ctx.fillText(`Enemies active: ${enemies.length} attacking: ${attacking} queued: ${spawnQueue.length}`, 4 * WORLD_SCALE, 80 * WORLD_SCALE);
     ctx.fillStyle = stage.arenaLocked ? '#d03030' : '#4ca832';
-    ctx.fillText(`Wave ${waveIndex}/${stage.waves.length} locked:${stage.arenaLocked}`, 4, 90);
+    ctx.fillText(`Wave ${waveIndex}/${stage.waves.length} locked:${stage.arenaLocked}`, 4 * WORLD_SCALE, 90 * WORLD_SCALE);
     renderInputDebug();
   }
 }
@@ -844,7 +855,7 @@ function render() {
   ctx.translate(shake.x, shake.y);
 
   ctx.fillStyle = '#10102a';
-  ctx.fillRect(-4, -4, SCREEN.W + 8, SCREEN.H + 8);
+  ctx.fillRect(-4 * WORLD_SCALE, -4 * WORLD_SCALE, SCREEN.W + 8 * WORLD_SCALE, SCREEN.H + 8 * WORLD_SCALE);
 
   if (scene === Scene.TITLE) {
     drawTitle(ctx, SCREEN.W, SCREEN.H, titleBlinkTimer, cachedHighScore);
@@ -864,7 +875,7 @@ function render() {
   const flashAlpha = getFlashAlpha();
   if (flashAlpha > 0) {
     ctx.fillStyle = `rgba(255,255,255,${flashAlpha})`;
-    ctx.fillRect(-4, -4, SCREEN.W + 8, SCREEN.H + 8);
+    ctx.fillRect(-4 * WORLD_SCALE, -4 * WORLD_SCALE, SCREEN.W + 8 * WORLD_SCALE, SCREEN.H + 8 * WORLD_SCALE);
   }
 
   ctx.restore();

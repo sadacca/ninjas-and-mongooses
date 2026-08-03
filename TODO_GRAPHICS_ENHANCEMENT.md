@@ -1,7 +1,11 @@
 # Graphics Enhancement Plan — 8-bit/16-bit Visual Target
 
-Status: Phases 0-4 done; Phase 5 is a roadmap proposal, not started. Tracks
-the work to take the game's sprite and
+Status: Phases 0-4 done. Phase 5 (WORLD_SCALE migration) Steps 1-6 done and
+**shipped at `WORLD_SCALE = 3`** (768x672, verified via full regression:
+F1 hitbox overlay through combat, HUD, all screens — FPS holds at the 60fps
+cap). Step 7 (hand-refining sprite/tile art to use the tripled pixel budget)
+is in progress — Kage, Rikki, and the Snake Army grunt rig done so far.
+Tracks the work to take the game's sprite and
 tile art from its current placeholder/procedural look to something evocative
 of era-authentic 8-bit (NES) or 16-bit (SNES) console art. Nothing in this
 doc changes gameplay code or feel-tuning — it's scoped to `gfx.js`,
@@ -305,76 +309,178 @@ debug-hitbox overlay on, engaging the first enemy wave in real combat
 (hurtboxes render at the right size/position, wave-lock triggers,
 damage exchanges normally, no console errors).
 
-**Step 3 — Entity hitboxes, combat depths, stage tile size and layout.**
-- `entity.js`'s `Entity` default `w`/`h`, `player.js`'s `PLAYER_SIZE`
-  table, `enemy.js`'s base `Enemy` default `w`/`h` and the 4 boss
-  `w`/`h` overrides (Fang/Naga Priestess/General Ouroboros/Twin Vipers).
+**Step 3 — Entity hitboxes, combat depths, stage tile size and layout. DONE.**
+- `entity.js`'s `Entity` default `w`/`h` (plus `Projectile`,
+  `TrainingDummy`, `Breakable`, `Pickup` — not in the original list, but
+  the same category), `player.js`'s `PLAYER_SIZE` table, `enemy.js`'s
+  base `Enemy` default `w`/`h` and the 4 boss `w`/`h` overrides
+  (Fang/Naga Priestess/General Ouroboros/Twin Vipers).
 - `combat.js`'s `HURTBOX_DEPTH`, `HITBOX_DEPTH`.
 - `stage.js`'s `TILE_SIZE`.
-- **Judgment call, not mechanical:** each stage's `width` (1200) and
-  every wave/breakable/boss `at`/`x`/`z` world coordinate. These
-  determine how much of the stage the (now-bigger) screen reveals at
-  once and when waves trigger — scaling them by `WORLD_SCALE` alongside
-  everything else preserves pacing exactly (the stage grows in lockstep
-  with the screen, so the ratio between them is unchanged); leaving them
-  fixed would let players see further ahead and reach waves "sooner"
-  per unit of walking. Recommend scaling them, but flagging explicitly
-  since it's a design choice, not pure mechanics.
+- **Judgment call, resolved as scale-them:** each stage's `width` (1200)
+  and every wave/breakable/boss `at`/`x`/`z` world coordinate now scale
+  by `WORLD_SCALE`, preserving pacing exactly (stage and screen grow in
+  lockstep, so the ratio between them — and therefore when a leading
+  player reaches a wave trigger — is unchanged).
+- Two coupling notes added as code comments where this applies: entity
+  defaults tied to a *specific* sprite's fixed pixel canvas (Breakable
+  16x16 matching CRATE/BARREL, Pickup 8x8 matching the pickup icons,
+  stage.js's `TILE_SIZE` matching every 16x16 stage tile, hud.js's
+  portrait crop matching KAGE_IDLE/RIKKI_IDLE's canvas — added ahead of
+  schedule while touching hud.js for Step 4, see below) scale now for
+  consistency, but must move together with sprite-canvas scaling (Step 5)
+  to stay visually matched — scaling the hitbox number alone without the
+  paired sprite content would desync them at `WORLD_SCALE > 1`.
+- Caught while implementing, not in the original audit (same "verify
+  against actual usage" lesson as Step 2): both `Player`'s and `Enemy`'s
+  default spawn `z` (`?? 24`), Fang's/Twin Vipers'/Naga Priestess'
+  "bigger boss, bigger reach" `ATTACK_RANGE_X + 10` bonus (3 call sites),
+  the aggression governor's `+ 14` circle-hold padding, every enemy spawn
+  position offset in `main.js` (`updateWaveDirector()`,
+  `updateSpawns()`, `clampPlayersToScreen()`'s margin), the shuriken
+  special's `dir * 10` spawn offset in `player.js`, and the attract-mode
+  bot's engagement range/aim-tolerance constants in `attract.js`.
 
-**Step 4 — HUD layout.** `hud.js`'s `PANEL_W`, `PORTRAIT_W`,
-`PORTRAIT_H`, and every hardcoded bar/text position in `drawPanel()`/
-`drawBar()`; `main.js`'s `drawBossHealthBar()` (`barX`/`barY`/`barW`/
-`barH`, nameplate plate dimensions); `scenes.js`'s layout numbers.
-Gotcha to watch for: canvas font sizes (`'8px monospace'` etc.) don't
-scale with anything automatically — they need their own explicit
-`` `${8 * WORLD_SCALE}px monospace` ``, or text stays pixel-sized while
-everything around it grows. Lower-priority, same treatment:
-`particles.js`'s spawn-offset/speed numbers (small enough that a
-mismatch is barely visible if this slips to a later pass).
+**Step 4 — HUD layout. DONE.** `hud.js`'s `PANEL_W`, `PORTRAIT_W`/`H`
+(source crop vs. destination draw size split into separate constants —
+the crop stays in the portrait sprite's own unscaled pixel space until
+Step 5, only the destination draw size is HUD layout), and every
+hardcoded bar/text position in `drawPanel()`/`drawBar()`; `main.js`'s
+`drawBossHealthBar()` (`barX`/`barY`/`barW`/`barH`, nameplate plate
+dimensions, the F1 debug-overlay text positions); `scenes.js`'s every
+screen (title/select/pause/stage-clear/game-over/victory/credits) via a
+new `scaledFont()` helper. Canvas font sizes needed exactly the gotcha
+flagged in the plan — `` `${pt * WORLD_SCALE}px monospace` `` instead of
+a bare literal, in every file with `ctx.font =`. Lower-priority per the
+original plan, done anyway: `particles.js`'s spawn-offset numbers (the
+small randomized velocity magnitudes were left as authored, per the
+plan's own call that a mismatch there is barely visible).
 
-**Step 5 — Sprite/tile canvas dimensions (parameterize the builders).**
-The part directly relevant to the hand-recomputation done twice this
-session (Phase 1's two size bumps). `paintRect()`/`paintShadedRect()`/
-`clipCorner()`/`outlineSilhouette()` in sprites.js already operate on
-any grid size, so the shared-rig builders (`buildHumanoid`,
-`buildMongoose`, `buildNaga`, `buildConstrictorNaga`, `buildMambaNaga`)
-can have every coordinate wrapped as `scale(n) = Math.round(n *
-WORLD_SCALE)`, scaling whole rects (`x, y, w, h` together) rather than
-re-deriving offsets independently, which preserves adjacency (two rects
-touching at coordinate `k` still touch at `k * WORLD_SCALE`). Same
-treatment for stage tiles (16x16 → `16 * WORLD_SCALE`) and small sprites
-(`SHURIKEN`, `VENOM_GLOB`, `HIT_SPARK`, `DUST_PUFF`). `hud.js`'s
-`drawSpriteRegion()` portrait-crop numbers need updating alongside.
-**What this does *not* solve:** single-pixel details (`clipCorner`
-notches, eye/claw pixel stamps) scale in *position* but not in
-*size* — a 1-pixel eye is still 1 real pixel on a bigger canvas, so the
-first pass at a higher `WORLD_SCALE` will look correct but
-under-detailed, not automatically richer. That's expected: this step
-gets every sprite proportionally correct at the new scale for free;
-turning that extra canvas space into real new detail (multi-pixel eyes,
-finer clipping, the kind of hand-placed claws/spikes Phase 2 added to
-Fang) is manual follow-up polish per character, same as it always would
-be. Boss-specific hand-authored builders (`buildFangBoss`, and any
-future Phase-2-style unique boss art) are explicitly **not** part of
-this auto-scaling — bosses get hand-authored art at their target
-`WORLD_SCALE` by design, same reasoning that rejected `scaleSprite()`
-for Fang in Phase 2.
+The 1-2px frame/bevel hairlines in `hud.js`'s `drawBar()` and `main.js`'s
+`drawBossHealthBar()` were deliberately left unscaled — same category as
+`outlineSilhouette()`'s always-1px outline, pixel-art chrome rather than
+a world-space distance. Revisit alongside real art refinement (Step 7),
+not by blind multiplication now.
 
-**Step 6 — Full regression pass, then flip the switch.** Set
-`WORLD_SCALE = 2` (a URL param or local env override makes this easy to
-toggle during testing without committing it) and run the same kind of
-regression a feel-tuning change would need: the F1 debug-hitbox overlay
-(`combat.js`'s `drawBox`, already wired into `main.js`) against every
-attack's reach, jump arcs, camera clamping at stage edges, all 4 stages'
-tile rendering, HUD legibility, boss fights. This is where an actual
-resolution bump would ship, if wanted — everything through Step 5 is
-scaffolding that stays invisible at `WORLD_SCALE = 1`.
+**Step 5 — Sprite/tile canvas dimensions (parameterize the builders). DONE,
+better than planned.** The plan assumed each builder's ~20 call sites
+would need individual `scale(n)` wrapping. Turned out unnecessary: every
+builder (`buildHumanoid`, `buildMongoose`, `buildNaga`,
+`buildConstrictorNaga`, `buildMambaNaga`, and — a correction to the plan,
+see below — `buildFangBoss`) already routes every coordinate through just
+4 shared primitives (`paintShadedRect`, `paintFlatRect`, `clipCorner`,
+`paintPixel`), so moving the `* WORLD_SCALE` multiplication into those 4
+functions makes every call site scale automatically. Only each builder's
+`const W =`/`const H =` line needed touching (12 lines total). This also
+turned out to give *better* detail than naive pixel-doubling for free:
+`paintShadedRect`'s highlight/shadow bevel is always exactly 1 real pixel
+thick relative to the already-scaled rect, so it reads proportionally
+finer as `WORLD_SCALE` grows instead of being blockier — confirmed by
+screenshot at `WORLD_SCALE=2`. `clipCorner`/`paintPixel` scale position
+only, staying 1px in size, exactly as planned — turning that into
+proportional detail (multi-pixel eyes, finer corner rounding) is still
+Step 7 work, not something this step delivers.
 
-**Step 7 (future, beyond migration).** Incrementally hand-refine
-individual sprites/tiles to use the new pixel budget for real detail,
-the same kind of pass Phase 2 did for Fang — applicable to the whole
-roster once Step 6 is live, but as ongoing follow-up polish, not a
-blocking part of the migration itself.
+**Correction to the plan:** `buildFangBoss` was assumed excluded from
+this auto-scaling ("bosses get hand-authored art... not part of this
+auto-scaling"). Wrong — Phase 2 already rewrote it to use the same 4
+shared primitives as every other builder (that's what let it move past
+`scaleSprite()`'s blockiness in the first place), so it benefits from
+the Step 5 fix identically to the shared-rig builders. Only genuinely
+bespoke per-resolution boss art (hand-typed pixel content, not built
+from primitives) would need separate treatment — none currently exists.
+
+Stage tiles and small hand-typed sprites (`SHURIKEN`, `VENOM_GLOB`,
+`HIT_SPARK`, `DUST_PUFF`, `CRATE`, `BARREL`, the pickup icons — 36
+constants total) aren't generated through the primitives, so they get a
+new `scaleTile()` helper instead: nearest-neighbor pixel-doubling via
+the existing `scaleSprite()`, wrapped around each literal array with a
+small script (matching brackets, not manual editing 36 multi-line
+arrays by hand). Unlike the procedural rigs, these don't get
+proportionally finer shading for free — a higher `WORLD_SCALE` just
+makes them blockier until hand-redrawn (Step 7). `hud.js`'s portrait
+crop dimensions now scale alongside the sprite canvas they crop from,
+as the plan flagged.
+
+Verified at `WORLD_SCALE=1`: a standalone script confirms sprite
+dimensions are unchanged, and a full browser regression (combat, F1
+debug overlay, the full roster re-rendered at 4-6x zoom) is visually
+identical to pre-Step-5 screenshots.
+
+**Step 6 — Full regression pass, then flip the switch. Tested; left at
+`WORLD_SCALE=1`.** Flipped to `WORLD_SCALE=2` locally (not committed at
+that value) and ran the regression: `SCREEN`/canvas backing store
+doubled correctly (512x448), every checked sprite's dimensions doubled
+exactly, entity hitboxes matched their sprite canvases exactly (e.g.
+Fang 88x120 hitbox = 88x120 `FANG_IDLE` canvas), and a full browser
+pass — title screen, gameplay, HUD, F1 debug-hitbox overlay through
+real combat — rendered with correct proportions throughout, confirmed
+via screenshot.
+
+Caught two more spatial literals during this pass that Steps 2-4 missed
+(same recurring lesson: verify against actual usage, not just names) —
+both in `main.js`: the initial player spawn positions passed to `new
+Player(...)` in `startNewGame()`/`startAttractMode()` were immediately
+*overwritten* by `loadStage()`'s own hardcoded `player.x = 120;
+player.z = 24;` reset (the actual bug behind two players spawning
+on top of each other at `WORLD_SCALE=2`, visible in an early
+screenshot before this fix), and `spawnPendingSummons()`'s summon
+offset (`e.x + (-30 or 30)`, `z: 6 + random*36`). Both fixed and
+reverified — players spawn correctly separated at `WORLD_SCALE=2` after
+the fix, and the whole regression re-confirmed unchanged at
+`WORLD_SCALE=1`.
+
+**Shipped at `WORLD_SCALE=3`.** Before committing to a value, measured
+`WORLD_SCALE=3` empirically rather than assuming it'd be fine: load time
+210ms→315ms, render FPS 60.4→59.4 (both still pinned to the 60fps cap)
+during active combat with particles/hitstop, measured via real
+`requestAnimationFrame` sampling over a 2s window, not the in-canvas debug
+counter. Also found that `SCREEN.W` at 3x is exactly 768px, which is
+`style.css`'s `#game` display cap (`min(768px, 96vw, calc(96vh * 8/7))`) —
+so on a typical desktop viewport the canvas now renders at true 1:1 pixel
+density with zero browser-side scaling, on top of being resolution-agnostic
+already (the 256:224 ratio reduces to 8:7 and holds at any `WORLD_SCALE`).
+With performance headroom confirmed and no structural reason to stop at 2x,
+flipped `WORLD_SCALE` to `3` in data.js and reran the full regression
+(canvas backing store 768x672, F1 hitbox overlay through real combat, all
+screens) — correct throughout, confirmed via screenshot, FPS holding at 61.
+
+**Step 7 (in progress).** Incrementally hand-refine individual
+sprites/tiles to use the new pixel budget for real detail, the same kind
+of pass Phase 2 did for Fang — the mechanical Step 5 scaling makes
+builders proportionally correct at 3x but not yet more detailed (fixed-size
+elements like `clipCorner` notches and `paintPixel` eye/claw dots stay
+literally 1px regardless of `WORLD_SCALE`, by design — see Step 5 above).
+This step is where that changes, roster sprite by sprite.
+
+First pass done: `buildHumanoid` (Kage), `buildMongoose` (Rikki), and
+`buildNaga` (Snake Army grunts — Viper Grunt, Sidewinder, and every other
+regular-grunt palette built on this shared rig). Two new small helpers in
+`sprites.js` make this possible without a full per-builder rewrite:
+`paintDetailSquare(grid, x, y, color, w, h=w)` stamps a small rect anchored
+at the same logical (x, y) `paintPixel` uses, but sized in real pixels via
+a `w`/`h` that can grow past 1x1 (`DETAIL_SIZE = max(1, round(WORLD_SCALE
+/ 2))` — still exactly 1 at `WORLD_SCALE=1`, so no visual change at the
+original resolution); `paintCatchlight` drops a single highlight pixel in
+an eye's corner once it's big enough to hold one. Concretely added: bigger
+eyes with a catchlight (round for Kage/Rikki, a widening horizontal slit
+for the reptilian Naga rig — deliberately no catchlight there, flat reads
+better for a snake), a browline, and a waist sash (same pre-outline
+flat-part trick as the existing headband, so it gets a proper black seam)
+on Kage/Rikki; banded tail rings and whisker marks on Rikki; hood eye-spot
+markings, a scale-glint stipple across the torso, and a forked-tongue
+flick on the Naga rig. Verified via a zoomed offscreen-canvas render
+(`drawSprite` at 10x) of each builder's idle frame, and via the same F1
+hitbox-overlay combat regression used for the WORLD_SCALE bump itself —
+no dimension or hitbox regressions, FPS unaffected.
+
+Not yet touched: `buildConstrictorNaga`, `buildMambaNaga`, `buildFangBoss`
+(bosses/elites — each has its own bespoke torso/armor/tail geometry, so
+they need their own detail pass rather than inheriting `buildNaga`'s), and
+the 36 hand-typed tile/projectile/icon sprites (`scaleTile`'d in Step 5,
+still literal pixel art at whatever resolution they were drawn at — these
+need actual redrawing, not a shared-primitive trick, so lowest priority
+per the original Step 7 note above). Continuing incrementally.
 
 ## Sequencing recommendation
 

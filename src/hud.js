@@ -5,16 +5,23 @@
 // same margins the boss health bar (main.js) leaves clear at barX=40 — so
 // the two never overlap.
 
-import { SCREEN, SUPER, FEEL, CHARACTERS, HUD, SCORE } from './data.js';
+import { SCREEN, SUPER, FEEL, CHARACTERS, HUD, SCORE, WORLD_SCALE } from './data.js';
 import { drawSpriteRegion } from './gfx.js';
 import { KAGE_IDLE, RIKKI_IDLE } from './sprites.js';
 
 const PORTRAITS = { kage: KAGE_IDLE[0], rikki: RIKKI_IDLE[0] };
 const ACCENT = { 1: '#68c8f0', 2: '#f08030' };
 
-const PANEL_W = 34;
-const PORTRAIT_W = 16;
-const PORTRAIT_H = 18; // crops the legs off the 16x24 frame — a bust portrait
+const PANEL_W = 34 * WORLD_SCALE;
+// Source crop, in the portrait sprite's own pixel space — KAGE_IDLE's
+// canvas is now genuinely 16*WORLD_SCALE wide (sprites.js builders scale
+// with WORLD_SCALE too, §4 Phase 5 Step 5), so this scales alongside it.
+// Destination draw size is the same 1:1 (always was, even before Step 5).
+const PORTRAIT_CROP_W = 16 * WORLD_SCALE;
+const PORTRAIT_CROP_H = 18 * WORLD_SCALE; // crops the legs off the 16x24 frame — a bust portrait
+const PORTRAIT_W = PORTRAIT_CROP_W;
+const PORTRAIT_H = PORTRAIT_CROP_H;
+const FONT_SIZE = 8 * WORLD_SCALE; // canvas text doesn't scale with anything else automatically
 
 // Ghost bar lags behind real HP, draining toward it slowly so a big hit
 // reads as "damage taken" before the bar catches up (classic SoR feel).
@@ -65,6 +72,11 @@ export function tickCombos(players) {
 // Framed bar with end-caps (§4 Juice/FX polish): a black frame, a squat
 // end-cap post at each side taller than the fill track, and a 1px highlight
 // on the fill's top edge so it reads as a lit bevel instead of a flat rect.
+// x/y/w/h (the bar's own layout) scale with WORLD_SCALE via the caller;
+// the 1-2px frame/bevel thicknesses below are deliberately left as literal
+// hairlines (pixel-art chrome, not a world-space distance) — same category
+// as outlineSilhouette()'s always-1px outline in sprites.js. Revisit
+// alongside real art refinement (Step 7), not by blind multiplication.
 function drawBar(ctx, x, y, w, h, pct, ghostPct, fillColor, ghostColor) {
   ctx.fillStyle = '#000000';
   ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
@@ -94,33 +106,33 @@ function drawPanel(ctx, player, playerNum, panelX) {
   ctx.strokeStyle = accent;
   ctx.lineWidth = 1;
   ctx.strokeRect(panelX - 1, 1, PORTRAIT_W + 1, PORTRAIT_H + 1);
-  drawSpriteRegion(ctx, portrait, 0, 0, 16, PORTRAIT_H, panelX, 2, PORTRAIT_W, PORTRAIT_H);
+  drawSpriteRegion(ctx, portrait, 0, 0, PORTRAIT_CROP_W, PORTRAIT_CROP_H, panelX, 2 * WORLD_SCALE, PORTRAIT_W, PORTRAIT_H);
   if (!player.alive) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(panelX, 2, PORTRAIT_W, PORTRAIT_H);
+    ctx.fillRect(panelX, 2 * WORLD_SCALE, PORTRAIT_W, PORTRAIT_H);
   }
 
-  ctx.font = '8px monospace';
+  ctx.font = `${FONT_SIZE}px monospace`;
   ctx.fillStyle = accent;
   ctx.textAlign = 'left';
-  ctx.fillText(stats.name.toUpperCase(), panelX, 30);
+  ctx.fillText(stats.name.toUpperCase(), panelX, 30 * WORLD_SCALE);
 
   const ghost = tickGhost(player);
-  drawBar(ctx, panelX, 33, PANEL_W, 4, player.hp / player.maxHp, ghost / player.maxHp, '#d03030', '#f08888');
-  drawBar(ctx, panelX, 39, PANEL_W, 3, player.superMeter / SUPER.METER_MAX, 0, '#f8d848', '#f8d848');
+  drawBar(ctx, panelX, 33 * WORLD_SCALE, PANEL_W, 4 * WORLD_SCALE, player.hp / player.maxHp, ghost / player.maxHp, '#d03030', '#f08888');
+  drawBar(ctx, panelX, 39 * WORLD_SCALE, PANEL_W, 3 * WORLD_SCALE, player.superMeter / SUPER.METER_MAX, 0, '#f8d848', '#f8d848');
 
   ctx.fillStyle = '#f4f4f4';
-  ctx.fillText(`x${player.lives}  ${player.score}`, panelX, 50);
+  ctx.fillText(`x${player.lives}  ${player.score}`, panelX, 50 * WORLD_SCALE);
 
   const combo = comboState.get(player);
   if (combo && combo.count >= 2) {
     ctx.fillStyle = combo.count >= FEEL.COMBO_MULTIPLIER_THRESHOLD ? '#f8d848' : '#f4f4f4';
-    ctx.fillText(`${combo.count} HITS`, panelX, 58);
+    ctx.fillText(`${combo.count} HITS`, panelX, 58 * WORLD_SCALE);
   }
 }
 
 // Draws both players' panels. Either player may be null (not yet joined).
 export function drawHud(ctx, player1, player2) {
-  if (player1) drawPanel(ctx, player1, 1, 2);
-  if (player2) drawPanel(ctx, player2, 2, SCREEN.W - 2 - PANEL_W);
+  if (player1) drawPanel(ctx, player1, 1, 2 * WORLD_SCALE);
+  if (player2) drawPanel(ctx, player2, 2, SCREEN.W - 2 * WORLD_SCALE - PANEL_W);
 }

@@ -6,7 +6,7 @@
 import { Entity } from './entity.js';
 import {
   ENEMIES, ENEMY_AI, SPAWN, FLOOR, SIDEWINDER_AI, CONSTRICTOR_AI, COBRA_AI, MAMBA_AI, PROJECTILE, FEEL,
-  BOSSES, BOSS_ENTRANCE_FRAMES,
+  BOSSES, BOSS_ENTRANCE_FRAMES, WORLD_SCALE,
 } from './data.js';
 import {
   GRUNT_IDLE, GRUNT_WALK, GRUNT_WINDUP, GRUNT_ATTACK, GRUNT_HURT, GRUNT_KNOCKDOWN, GRUNT_GETUP,
@@ -125,7 +125,11 @@ export class Enemy extends Entity {
     // Default 22x30 matches buildNaga()'s canvas — every regular Snake Army
     // grunt is a naga, not a humanoid (Phase 1).
     const cfg = opts.cfg ?? ENEMIES[typeId];
-    super({ x: opts.x ?? 0, z: opts.z ?? 24, w: opts.w ?? 22, h: opts.h ?? 30, facing: opts.facing ?? -1 });
+    super({
+      x: opts.x ?? 0, z: opts.z ?? 24 * WORLD_SCALE,
+      w: opts.w ?? 22 * WORLD_SCALE, h: opts.h ?? 30 * WORLD_SCALE,
+      facing: opts.facing ?? -1,
+    });
     this.typeId = typeId;
     this.cfg = cfg;
     // Summoned enemies (Fang's grunts) can spawn at a fraction of full HP.
@@ -249,7 +253,7 @@ export class Enemy extends Entity {
     const zOffset = ENEMY_AI.CIRCLE_Z_OFFSETS[this.orbitSlot % ENEMY_AI.CIRCLE_Z_OFFSETS.length];
     const desiredZ = Math.max(FLOOR.Z_MIN, Math.min(FLOOR.Z_MAX, this.target.z + zOffset));
     const side = this.x < this.target.x ? -1 : 1;
-    const desiredXDist = ENEMY_AI.ATTACK_RANGE_X + 14 + this.orbitSlot * ENEMY_AI.CIRCLE_X_PADDING;
+    const desiredXDist = ENEMY_AI.ATTACK_RANGE_X + 14 * WORLD_SCALE + this.orbitSlot * ENEMY_AI.CIRCLE_X_PADDING;
     const desiredX = this.target.x + side * desiredXDist;
 
     const dx = desiredX - this.x;
@@ -618,7 +622,7 @@ export class MambaNinjaEnemy extends Enemy {
 
 export class FangBoss extends Enemy {
   constructor(opts = {}) {
-    super('fang', { ...opts, cfg: BOSSES.fang, w: 44, h: 60 });
+    super('fang', { ...opts, cfg: BOSSES.fang, w: 44 * WORLD_SCALE, h: 60 * WORLD_SCALE });
     this.isBoss = true;
     this.name = BOSSES.fang.name;
     this.aiState = 'entrance';
@@ -673,7 +677,7 @@ export class FangBoss extends Enemy {
     const dz = this.target.z - this.z;
     if (dx !== 0) this.facing = dx > 0 ? 1 : -1;
 
-    const inRangeX = Math.abs(dx) <= ENEMY_AI.ATTACK_RANGE_X + 10; // bigger boss, bigger reach
+    const inRangeX = Math.abs(dx) <= ENEMY_AI.ATTACK_RANGE_X + 10 * WORLD_SCALE; // bigger boss, bigger reach
     const inRangeZ = Math.abs(dz) <= ENEMY_AI.ATTACK_RANGE_Z;
     if (inRangeX && inRangeZ) {
       this.vx = 0;
@@ -756,7 +760,7 @@ export class FangBoss extends Enemy {
 
 export class TwinViperBoss extends Enemy {
   constructor(opts = {}) {
-    super('twinVipers', { ...opts, cfg: BOSSES.twinVipers, w: 22, h: 30 });
+    super('twinVipers', { ...opts, cfg: BOSSES.twinVipers, w: 22 * WORLD_SCALE, h: 30 * WORLD_SCALE });
     this.isBoss = true;
     this.name = BOSSES.twinVipers.name;
     this.aiState = 'entrance';
@@ -834,7 +838,7 @@ export class TwinViperBoss extends Enemy {
 
 export class NagaPriestessBoss extends Enemy {
   constructor(opts = {}) {
-    super('nagaPriestess', { ...opts, cfg: BOSSES.nagaPriestess, w: 44, h: 60 });
+    super('nagaPriestess', { ...opts, cfg: BOSSES.nagaPriestess, w: 44 * WORLD_SCALE, h: 60 * WORLD_SCALE });
     this.isBoss = true;
     this.name = BOSSES.nagaPriestess.name;
     this.aiState = 'entrance';
@@ -905,7 +909,7 @@ export class NagaPriestessBoss extends Enemy {
       return;
     }
 
-    const inRangeX = Math.abs(dx) <= ENEMY_AI.ATTACK_RANGE_X + 10;
+    const inRangeX = Math.abs(dx) <= ENEMY_AI.ATTACK_RANGE_X + 10 * WORLD_SCALE;
     const inRangeZ = Math.abs(dz) <= ENEMY_AI.ATTACK_RANGE_Z;
     this.vx = inRangeX ? 0 : Math.sign(dx) * this.speed;
     this.vz = inRangeZ ? 0 : Math.sign(dz) * this.speed;
@@ -967,7 +971,7 @@ export class NagaPriestessBoss extends Enemy {
 
 export class GeneralOuroborosBoss extends Enemy {
   constructor(opts = {}) {
-    super('generalOuroboros', { ...opts, cfg: BOSSES.generalOuroboros, w: 44, h: 60 });
+    super('generalOuroboros', { ...opts, cfg: BOSSES.generalOuroboros, w: 44 * WORLD_SCALE, h: 60 * WORLD_SCALE });
     this.isBoss = true;
     this.name = BOSSES.generalOuroboros.name;
     this.aiState = 'entrance';
@@ -1020,7 +1024,7 @@ export class GeneralOuroborosBoss extends Enemy {
     const dz = this.target.z - this.z;
     if (dx !== 0) this.facing = dx > 0 ? 1 : -1;
 
-    const inRangeX = Math.abs(dx) <= ENEMY_AI.ATTACK_RANGE_X + 10;
+    const inRangeX = Math.abs(dx) <= ENEMY_AI.ATTACK_RANGE_X + 10 * WORLD_SCALE;
     const inRangeZ = Math.abs(dz) <= ENEMY_AI.ATTACK_RANGE_Z;
     if (inRangeX && inRangeZ) {
       this.vx = 0;
