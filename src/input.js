@@ -42,6 +42,10 @@ function makeActionState() {
 // combined edge, so a combo doesn't care which device pressed the button.
 const keyboardDown = { 1: makeActionState(), 2: makeActionState() };
 const gamepadDown = { 1: makeActionState(), 2: makeActionState() };
+// Synthetic is a third source, driven by attract.js's demo bot (§3 Commit 33)
+// instead of a real device — same edge-detected path as keyboard/gamepad so
+// the bot's presses behave identically to a real player's.
+const syntheticDown = { 1: makeActionState(), 2: makeActionState() };
 const down = { 1: makeActionState(), 2: makeActionState() };
 const buffer = { 1: {}, 2: {} };
 const pressedThisFrame = { 1: makeActionState(), 2: makeActionState() };
@@ -54,12 +58,30 @@ for (const a of ACTIONS) {
 function setInputState(sourceTable, player, action, isDownNow) {
   const before = down[player][action];
   sourceTable[player][action] = isDownNow;
-  const after = keyboardDown[player][action] || gamepadDown[player][action];
+  const after = keyboardDown[player][action] || gamepadDown[player][action] || syntheticDown[player][action];
   down[player][action] = after;
   if (after && !before) {
     pressedThisFrame[player][action] = true;
     buffer[player][action] = INPUT_BUFFER_FRAMES;
+    return true; // rising edge
   }
+  return false;
+}
+
+// True for the one frame a *real* device (keyboard/gamepad) pressed
+// something — never set by setSynthetic(), so attract.js's demo bot can't
+// accidentally "press a key" and skip its own demo (§3 Commit 33). Used for
+// the title screen's idle timer and to let a real player interrupt the demo.
+let realInputThisFrame = false;
+export function hasRealInputThisFrame() {
+  return realInputThisFrame;
+}
+
+// Drives a player's input as if a device pressed it — attract.js's demo bot
+// uses this so it can steer a real Player through the exact same code path
+// (justPressed/isBuffered semantics included) a real device would.
+export function setSynthetic(player, action, isDownNow) {
+  setInputState(syntheticDown, player, action, isDownNow);
 }
 
 function resolveKey(e) {
@@ -71,7 +93,9 @@ function resolveKey(e) {
 window.addEventListener('keydown', (e) => {
   const mapped = resolveKey(e);
   if (!mapped) return;
-  for (const [player, action] of mapped) setInputState(keyboardDown, player, action, true);
+  for (const [player, action] of mapped) {
+    if (setInputState(keyboardDown, player, action, true)) realInputThisFrame = true;
+  }
   e.preventDefault();
 });
 
@@ -113,14 +137,14 @@ export function pollGamepads() {
       continue;
     }
     for (const [btnIndex, action] of Object.entries(GAMEPAD_BUTTON_MAP)) {
-      setInputState(gamepadDown, player, action, buttonPressed(pad, btnIndex));
+      if (setInputState(gamepadDown, player, action, buttonPressed(pad, btnIndex))) realInputThisFrame = true;
     }
     const axisX = pad.axes[0] || 0;
     const axisY = pad.axes[1] || 0;
-    setInputState(gamepadDown, player, 'left', buttonPressed(pad, 14) || axisX < -GAMEPAD_AXIS_DEADZONE);
-    setInputState(gamepadDown, player, 'right', buttonPressed(pad, 15) || axisX > GAMEPAD_AXIS_DEADZONE);
-    setInputState(gamepadDown, player, 'up', buttonPressed(pad, 12) || axisY < -GAMEPAD_AXIS_DEADZONE);
-    setInputState(gamepadDown, player, 'down', buttonPressed(pad, 13) || axisY > GAMEPAD_AXIS_DEADZONE);
+    if (setInputState(gamepadDown, player, 'left', buttonPressed(pad, 14) || axisX < -GAMEPAD_AXIS_DEADZONE)) realInputThisFrame = true;
+    if (setInputState(gamepadDown, player, 'right', buttonPressed(pad, 15) || axisX > GAMEPAD_AXIS_DEADZONE)) realInputThisFrame = true;
+    if (setInputState(gamepadDown, player, 'up', buttonPressed(pad, 12) || axisY < -GAMEPAD_AXIS_DEADZONE)) realInputThisFrame = true;
+    if (setInputState(gamepadDown, player, 'down', buttonPressed(pad, 13) || axisY > GAMEPAD_AXIS_DEADZONE)) realInputThisFrame = true;
   }
 }
 
@@ -132,6 +156,7 @@ export function tickInput() {
       pressedThisFrame[player][a] = false;
     }
   }
+  realInputThisFrame = false;
 }
 
 // True while the action is physically held.

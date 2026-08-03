@@ -15,11 +15,18 @@ export const Scene = {
   STAGE_CLEAR: 'stageClear',
   GAME_OVER: 'gameOver',
   VICTORY: 'victory',
+  ATTRACT: 'attract',
+  CREDITS: 'credits',
 };
 
 export const CONTINUE_SECONDS = 10;
 export const MAX_CONTINUES = 3;
 export const STAGE_CLEAR_FRAMES = 180; // 3s pause on the "STAGE CLEAR" banner
+
+// Attract mode and credits (§3 Commit 33).
+export const ATTRACT_IDLE_FRAMES = 20 * 60; // 20s idle on the title screen
+export const ATTRACT_MAX_FRAMES = 45 * 60; // demo runs at most 45s before returning to title
+export const CREDITS_AUTO_ADVANCE_FRAMES = 12 * 60; // auto-return to title after 12s
 
 const CHAR_IDS = Object.keys(CHARACTERS); // ['kage', 'rikki']
 const toggleChar = (id) => (id === CHAR_IDS[0] ? CHAR_IDS[1] : CHAR_IDS[0]);
@@ -121,4 +128,27 @@ export function drawVictory(ctx, screenW, screenH) {
   centeredText(ctx, 'VICTORY!', screenW / 2, screenH / 2 - 4, '#f8d848', 'bold 14px monospace');
   centeredText(ctx, 'THE SNAKE ARMY IS DEFEATED', screenW / 2, screenH / 2 + 12, '#f4f4f4');
   centeredText(ctx, 'PRESS START', screenW / 2, screenH / 2 + 26, '#9090a8');
+}
+
+// Shown after Victory, before returning to the title screen (§3 Commit 33).
+export function drawCredits(ctx, screenW, screenH) {
+  ctx.fillStyle = '#10102a';
+  ctx.fillRect(0, 0, screenW, screenH);
+  centeredText(ctx, 'NINJAS & MONGOOSES', screenW / 2, 40, '#68c8f0', 'bold 12px monospace');
+  centeredText(ctx, 'vs. THE SNAKE ARMY', screenW / 2, 54, '#f08030');
+
+  centeredText(ctx, 'GAME DESIGN & PROGRAMMING', screenW / 2, 90, '#f4f4f4');
+  centeredText(ctx, 'CLAUDE CODE', screenW / 2, 102, '#9090a8');
+
+  centeredText(ctx, 'STARRING', screenW / 2, 126, '#f4f4f4');
+  centeredText(ctx, 'KAGE THE NINJA', screenW / 2, 138, '#68c8f0');
+  centeredText(ctx, 'RIKKI THE MONGOOSE', screenW / 2, 150, '#f08030');
+
+  centeredText(ctx, 'THANKS FOR PLAYING', screenW / 2, 180, '#4ca832');
+  centeredText(ctx, 'PRESS START', screenW / 2, 196, '#9090a8');
+}
+
+// Small watermark so attract mode reads as a demo, not a stuck/broken game.
+export function drawDemoLabel(ctx, screenW) {
+  centeredText(ctx, 'DEMO PLAY — PRESS ANY KEY', screenW / 2, 12, '#f8d848');
 }
