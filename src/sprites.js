@@ -1,5 +1,7 @@
 // All sprite pixel data. One character = one pixel; '.' = transparent.
 // Palette indices are defined in gfx.js (see PALETTE).
+
+import { getMaterialRamp } from './gfx.js';
 //
 // Humanoid frames below are built procedurally from rectangle "parts" rather
 // than typed pixel-by-pixel: paintRect() stamps parts into a color grid,
@@ -26,19 +28,56 @@ function paintPixel(grid, x, y, color) {
   if (y >= 0 && y < grid.length && x >= 0 && x < grid[0].length) grid[y][x] = color;
 }
 
-// Replaces every silhouette-boundary pixel (filled pixel touching an empty
-// or out-of-bounds neighbor) with the outline color, in place.
-function outlineSilhouette(grid, outlineColor = 'k') {
+// Paints a rect with a flat color, tagging `groupGrid` with the same color
+// as the part's identity — used by outlineSilhouette() to tell a seam
+// between two different parts (inked black) from a shading transition
+// inside one part (inked with a material-dark outline instead).
+function paintFlatRect(grid, groupGrid, x0, y0, w, h, color) {
+  paintRect(grid, x0, y0, w, h, color);
+  paintRect(groupGrid, x0, y0, w, h, color);
+}
+
+// Paints a rect shaded for a fixed upper-left light source: a highlight
+// wash on the top/left edges, a shadow wash on the bottom/right edges, and
+// the material's base tone in between. `groupGrid` is tagged with the flat
+// base color throughout, so the shadow/highlight/base split within this
+// rect never reads as a seam against neighboring parts.
+function paintShadedRect(grid, groupGrid, x0, y0, w, h, baseChar) {
+  const ramp = getMaterialRamp(baseChar);
+  paintRect(grid, x0, y0, w, h, ramp.base);
+  paintRect(groupGrid, x0, y0, w, h, baseChar);
+  if (w >= 2 && h >= 2) {
+    paintRect(grid, x0, y0 + h - 1, w, 1, ramp.shadow);
+    paintRect(grid, x0 + w - 1, y0, 1, h, ramp.shadow);
+    paintRect(grid, x0, y0, w, 1, ramp.highlight);
+    paintRect(grid, x0, y0, 1, h, ramp.highlight);
+  }
+}
+
+// Replaces every silhouette-boundary pixel with an outline color, in place.
+// Edges against transparent/out-of-bounds background get a dark shade of
+// that pixel's own material (a "material outline", SNES-style selective
+// outlining); edges where two different parts meet (per `groupGrid`, e.g.
+// an arm in front of the torso) get pure black — a true silhouette break.
+function outlineSilhouette(grid, groupGrid) {
   const h = grid.length;
   const w = grid[0].length;
   const mask = grid.map((row) => row.map((c) => c !== null));
+  const originalGroup = groupGrid.map((row) => row.slice());
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (!mask[y][x]) continue;
-      const edge =
-        x === 0 || x === w - 1 || y === 0 || y === h - 1 ||
-        !mask[y][x - 1] || !mask[y][x + 1] || !mask[y - 1][x] || !mask[y + 1][x];
-      if (edge) grid[y][x] = outlineColor;
+      const group = originalGroup[y][x];
+      let touchesBackground = x === 0 || x === w - 1 || y === 0 || y === h - 1;
+      let touchesOtherPart = false;
+      const neighbors = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]];
+      for (const [nx, ny] of neighbors) {
+        if (nx < 0 || nx >= w || ny < 0 || ny >= h) { touchesBackground = true; continue; }
+        if (!mask[ny][nx]) { touchesBackground = true; continue; }
+        if (originalGroup[ny][nx] !== group) touchesOtherPart = true;
+      }
+      if (touchesOtherPart) grid[y][x] = 'k';
+      else if (touchesBackground) grid[y][x] = getMaterialRamp(group).shadow;
     }
   }
 }
@@ -74,38 +113,39 @@ function buildHumanoid({
   const W = 16;
   const H = 24;
   const grid = blankGrid(W, H);
+  const groupGrid = blankGrid(W, H);
 
   const headY = 1 + crouch;
   // Head
-  paintRect(grid, 6, headY, 4, 4, skin);
+  paintShadedRect(grid, groupGrid, 6, headY, 4, 4, skin);
   // Headband / ears accent
-  paintRect(grid, 5, headY, 6, 1, accent);
+  paintFlatRect(grid, groupGrid, 5, headY, 6, 1, accent);
 
   // Torso
   const torsoY = headY + 4;
-  paintRect(grid, 5, torsoY, 6, 6, bodyColor);
-  paintRect(grid, 5, torsoY + 4, 6, 2, bodyDark);
+  paintShadedRect(grid, groupGrid, 5, torsoY, 6, 6, bodyColor);
+  paintShadedRect(grid, groupGrid, 5, torsoY + 4, 6, 2, bodyDark);
 
   // Arms (relative to torso)
   if (armPose === 'idle' || armPose === 'walk') {
     const swing = armPose === 'walk' ? (legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0) : 0;
-    paintRect(grid, 3, torsoY + 1 + Math.max(0, swing), 2, 4, bodyColor);
-    paintRect(grid, 11, torsoY + 1 + Math.max(0, -swing), 2, 4, bodyColor);
+    paintShadedRect(grid, groupGrid, 3, torsoY + 1 + Math.max(0, swing), 2, 4, bodyColor);
+    paintShadedRect(grid, groupGrid, 11, torsoY + 1 + Math.max(0, -swing), 2, 4, bodyColor);
   } else if (armPose === 'attack1' || armPose === 'attack2') {
-    paintRect(grid, 3, torsoY + 2, 2, 3, bodyColor);
-    paintRect(grid, 11, torsoY - 1, 5, 2, bodyColor); // extended striking arm
+    paintShadedRect(grid, groupGrid, 3, torsoY + 2, 2, 3, bodyColor);
+    paintShadedRect(grid, groupGrid, 11, torsoY - 1, 5, 2, bodyColor); // extended striking arm
   } else if (armPose === 'attack3') {
-    paintRect(grid, 2, torsoY - 1, 3, 2, bodyColor);
-    paintRect(grid, 11, torsoY - 2, 6, 2, bodyColor); // big finisher reach
+    paintShadedRect(grid, groupGrid, 2, torsoY - 1, 3, 2, bodyColor);
+    paintShadedRect(grid, groupGrid, 11, torsoY - 2, 6, 2, bodyColor); // big finisher reach
   } else if (armPose === 'block') {
-    paintRect(grid, 4, torsoY - 1, 3, 3, bodyColor);
-    paintRect(grid, 9, torsoY - 1, 3, 3, bodyColor);
+    paintShadedRect(grid, groupGrid, 4, torsoY - 1, 3, 3, bodyColor);
+    paintShadedRect(grid, groupGrid, 9, torsoY - 1, 3, 3, bodyColor);
   } else if (armPose === 'grab') {
-    paintRect(grid, 3, torsoY + 1, 2, 3, bodyColor);
-    paintRect(grid, 11, torsoY, 4, 2, bodyColor);
+    paintShadedRect(grid, groupGrid, 3, torsoY + 1, 2, 3, bodyColor);
+    paintShadedRect(grid, groupGrid, 11, torsoY, 4, 2, bodyColor);
   } else if (armPose === 'cast') {
-    paintRect(grid, 4, torsoY - 2, 2, 4, bodyColor);
-    paintRect(grid, 10, torsoY - 2, 2, 4, bodyColor);
+    paintShadedRect(grid, groupGrid, 4, torsoY - 2, 2, 4, bodyColor);
+    paintShadedRect(grid, groupGrid, 10, torsoY - 2, 2, 4, bodyColor);
   }
 
   // Legs
@@ -116,10 +156,10 @@ function buildHumanoid({
   if (legPhase === 1) { leftOffset = -1; rightOffset = 1; }
   else if (legPhase === 3) { leftOffset = 1; rightOffset = -1; }
 
-  paintRect(grid, 5, legY + Math.max(0, leftOffset), 2, legH, bodyDark);
-  paintRect(grid, 9, legY + Math.max(0, rightOffset), 2, legH, bodyDark);
+  paintShadedRect(grid, groupGrid, 5, legY + Math.max(0, leftOffset), 2, legH, bodyDark);
+  paintShadedRect(grid, groupGrid, 9, legY + Math.max(0, rightOffset), 2, legH, bodyDark);
 
-  outlineSilhouette(grid);
+  outlineSilhouette(grid, groupGrid);
 
   // Eyes, stamped after outlining so they read clearly.
   paintPixel(grid, 7, headY + 2, 'k');

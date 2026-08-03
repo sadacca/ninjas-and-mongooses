@@ -1,6 +1,6 @@
 # Graphics Enhancement Plan — 8-bit/16-bit Visual Target
 
-Status: proposed, not started. Tracks the work to take the game's sprite and
+Status: Phase 0 done. Tracks the work to take the game's sprite and
 tile art from its current placeholder/procedural look to something evocative
 of era-authentic 8-bit (NES) or 16-bit (SNES) console art. Nothing in this
 doc changes gameplay code or feel-tuning — it's scoped to `gfx.js`,
@@ -56,7 +56,7 @@ a strict 8-bit constraint.
 Each phase ships independently and is visible in-game immediately; none
 require the later phases to land first.
 
-### Phase 0 — Palette & shading foundation
+### Phase 0 — Palette & shading foundation — DONE
 **LOE: XS (~half a day).** Code-only, no new art assets.
 
 - Expand `PALETTE` in `gfx.js` into per-material tone ramps (skin, cloth,
