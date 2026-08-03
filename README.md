@@ -4,7 +4,19 @@ An 8-bit style, *Streets of Rage*–style side-scrolling beat 'em up. Ninjas and
 mongooses fight the Snake Army across 4 stages and bosses. Two-player local
 co-op, zero dependencies, zero build step.
 
-## Running it
+## Playing it
+
+Play in the browser, no install: **https://sadacca.github.io/ninjas-and-mongooses/**
+
+Hosted for free on GitHub Pages, straight from this repo's `main` branch —
+pushes to `main` go live there automatically within a minute or two.
+
+On a touchscreen (phone/tablet), an on-screen D-pad and action buttons
+appear automatically for Player 1, for playtesting without a keyboard. Two
+players still need a real keyboard/gamepad each, since touch only drives
+Player 1 (see [Controls](#controls) below).
+
+## Running it locally
 
 ES modules don't load from `file://`, so serve the folder over HTTP:
 
@@ -16,19 +28,24 @@ Then open `http://localhost:8000`.
 
 ## Controls
 
-| Action | P1 | P2 | Gamepad |
-|---|---|---|---|
-| Move | Arrow keys | WASD | D-pad / left stick |
-| Attack | `.` | `F` | B |
-| Jump | `/` | `G` | A |
-| Special | `,` | `R` | X |
-| Super | `M` | `T` | Y |
-| Start / Pause | `Enter` | `Enter` | Start |
+| Action | P1 | P2 | Gamepad | Touch (P1 only) |
+|---|---|---|---|---|
+| Move | Arrow keys | WASD | D-pad / left stick | On-screen D-pad |
+| Attack | `.` | `F` | B | ATK |
+| Jump | `/` | `G` | A | JMP |
+| Special | `,` | `R` | X | SPC |
+| Super | `M` | `T` | Y | SUP |
+| Start / Pause | `Enter` | `Enter` | Start | II |
 
 Start is shared across both players on keyboard (there's only one Enter
 key) — the first press after the title screen locks in P1's character
 pick; P2 can join any time after by pressing their own Start (keyboard
 Enter or a second gamepad's Start), in character select or mid-stage.
+
+Touch controls only appear on touchscreens (`pointer: coarse`, no hover) —
+desktop/mouse play is unaffected. They drive Player 1 exactly like a
+keyboard or gamepad would (same buffered-input path in `src/input.js`), so
+combos and buffering behave identically to playing on a keyboard.
 
 Gamepad is optional — the game runs fully on keyboard alone, and standard
 gamepads work automatically with no setup once connected.
@@ -67,7 +84,8 @@ src/particles.js  impact sparks, dust, defeat poofs, ambient effects
 src/scores.js     localStorage high-score persistence
 src/gfx.js        pixel-art decoder/cache, palette
 src/sprites.js    all sprite and tile pixel data
-src/input.js      keyboard/gamepad -> action state, input buffer
+src/input.js      keyboard/gamepad/touch -> action state, input buffer
+src/touch.js      on-screen touch controls (mobile playtesting, P1 only)
 ```
 
 ## Tuning guide
