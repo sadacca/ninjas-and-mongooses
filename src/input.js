@@ -46,6 +46,9 @@ const gamepadDown = { 1: makeActionState(), 2: makeActionState() };
 // instead of a real device — same edge-detected path as keyboard/gamepad so
 // the bot's presses behave identically to a real player's.
 const syntheticDown = { 1: makeActionState(), 2: makeActionState() };
+// Touch is a fourth source, driven by the on-screen buttons in touch.js for
+// mobile playtesting — player 1 only (§ mobile touch controls).
+const touchDown = { 1: makeActionState(), 2: makeActionState() };
 const down = { 1: makeActionState(), 2: makeActionState() };
 const buffer = { 1: {}, 2: {} };
 const pressedThisFrame = { 1: makeActionState(), 2: makeActionState() };
@@ -58,7 +61,7 @@ for (const a of ACTIONS) {
 function setInputState(sourceTable, player, action, isDownNow) {
   const before = down[player][action];
   sourceTable[player][action] = isDownNow;
-  const after = keyboardDown[player][action] || gamepadDown[player][action] || syntheticDown[player][action];
+  const after = keyboardDown[player][action] || gamepadDown[player][action] || syntheticDown[player][action] || touchDown[player][action];
   down[player][action] = after;
   if (after && !before) {
     pressedThisFrame[player][action] = true;
@@ -82,6 +85,13 @@ export function hasRealInputThisFrame() {
 // (justPressed/isBuffered semantics included) a real device would.
 export function setSynthetic(player, action, isDownNow) {
   setInputState(syntheticDown, player, action, isDownNow);
+}
+
+// Drives a player's input from an on-screen touch button (touch.js). Counts
+// as real input (unlike setSynthetic) so it wakes the title screen from its
+// idle timer and interrupts the attract-mode demo same as a keypress would.
+export function setTouchInput(player, action, isDownNow) {
+  if (setInputState(touchDown, player, action, isDownNow)) realInputThisFrame = true;
 }
 
 function resolveKey(e) {
