@@ -1,7 +1,9 @@
 # Graphics Enhancement Plan — 8-bit/16-bit Visual Target
 
-Status: Phases 0-4 done; Phase 5 is a roadmap proposal, not started. Tracks
-the work to take the game's sprite and
+Status: Phases 0-4 done. Phase 5 (WORLD_SCALE migration) Steps 1-6 done —
+the game runs correctly at any WORLD_SCALE, verified at 2x, but shipped at
+1x pending Step 7's art pass (a resolution change and an art-detail pass
+are separate decisions). Tracks the work to take the game's sprite and
 tile art from its current placeholder/procedural look to something evocative
 of era-authentic 8-bit (NES) or 16-bit (SNES) console art. Nothing in this
 doc changes gameplay code or feel-tuning — it's scoped to `gfx.js`,
@@ -358,43 +360,83 @@ The 1-2px frame/bevel hairlines in `hud.js`'s `drawBar()` and `main.js`'s
 a world-space distance. Revisit alongside real art refinement (Step 7),
 not by blind multiplication now.
 
-**Step 5 — Sprite/tile canvas dimensions (parameterize the builders).**
-The part directly relevant to the hand-recomputation done twice this
-session (Phase 1's two size bumps). `paintRect()`/`paintShadedRect()`/
-`clipCorner()`/`outlineSilhouette()` in sprites.js already operate on
-any grid size, so the shared-rig builders (`buildHumanoid`,
-`buildMongoose`, `buildNaga`, `buildConstrictorNaga`, `buildMambaNaga`)
-can have every coordinate wrapped as `scale(n) = Math.round(n *
-WORLD_SCALE)`, scaling whole rects (`x, y, w, h` together) rather than
-re-deriving offsets independently, which preserves adjacency (two rects
-touching at coordinate `k` still touch at `k * WORLD_SCALE`). Same
-treatment for stage tiles (16x16 → `16 * WORLD_SCALE`) and small sprites
-(`SHURIKEN`, `VENOM_GLOB`, `HIT_SPARK`, `DUST_PUFF`). `hud.js`'s
-`drawSpriteRegion()` portrait-crop numbers need updating alongside.
-**What this does *not* solve:** single-pixel details (`clipCorner`
-notches, eye/claw pixel stamps) scale in *position* but not in
-*size* — a 1-pixel eye is still 1 real pixel on a bigger canvas, so the
-first pass at a higher `WORLD_SCALE` will look correct but
-under-detailed, not automatically richer. That's expected: this step
-gets every sprite proportionally correct at the new scale for free;
-turning that extra canvas space into real new detail (multi-pixel eyes,
-finer clipping, the kind of hand-placed claws/spikes Phase 2 added to
-Fang) is manual follow-up polish per character, same as it always would
-be. Boss-specific hand-authored builders (`buildFangBoss`, and any
-future Phase-2-style unique boss art) are explicitly **not** part of
-this auto-scaling — bosses get hand-authored art at their target
-`WORLD_SCALE` by design, same reasoning that rejected `scaleSprite()`
-for Fang in Phase 2.
+**Step 5 — Sprite/tile canvas dimensions (parameterize the builders). DONE,
+better than planned.** The plan assumed each builder's ~20 call sites
+would need individual `scale(n)` wrapping. Turned out unnecessary: every
+builder (`buildHumanoid`, `buildMongoose`, `buildNaga`,
+`buildConstrictorNaga`, `buildMambaNaga`, and — a correction to the plan,
+see below — `buildFangBoss`) already routes every coordinate through just
+4 shared primitives (`paintShadedRect`, `paintFlatRect`, `clipCorner`,
+`paintPixel`), so moving the `* WORLD_SCALE` multiplication into those 4
+functions makes every call site scale automatically. Only each builder's
+`const W =`/`const H =` line needed touching (12 lines total). This also
+turned out to give *better* detail than naive pixel-doubling for free:
+`paintShadedRect`'s highlight/shadow bevel is always exactly 1 real pixel
+thick relative to the already-scaled rect, so it reads proportionally
+finer as `WORLD_SCALE` grows instead of being blockier — confirmed by
+screenshot at `WORLD_SCALE=2`. `clipCorner`/`paintPixel` scale position
+only, staying 1px in size, exactly as planned — turning that into
+proportional detail (multi-pixel eyes, finer corner rounding) is still
+Step 7 work, not something this step delivers.
 
-**Step 6 — Full regression pass, then flip the switch.** Set
-`WORLD_SCALE = 2` (a URL param or local env override makes this easy to
-toggle during testing without committing it) and run the same kind of
-regression a feel-tuning change would need: the F1 debug-hitbox overlay
-(`combat.js`'s `drawBox`, already wired into `main.js`) against every
-attack's reach, jump arcs, camera clamping at stage edges, all 4 stages'
-tile rendering, HUD legibility, boss fights. This is where an actual
-resolution bump would ship, if wanted — everything through Step 5 is
-scaffolding that stays invisible at `WORLD_SCALE = 1`.
+**Correction to the plan:** `buildFangBoss` was assumed excluded from
+this auto-scaling ("bosses get hand-authored art... not part of this
+auto-scaling"). Wrong — Phase 2 already rewrote it to use the same 4
+shared primitives as every other builder (that's what let it move past
+`scaleSprite()`'s blockiness in the first place), so it benefits from
+the Step 5 fix identically to the shared-rig builders. Only genuinely
+bespoke per-resolution boss art (hand-typed pixel content, not built
+from primitives) would need separate treatment — none currently exists.
+
+Stage tiles and small hand-typed sprites (`SHURIKEN`, `VENOM_GLOB`,
+`HIT_SPARK`, `DUST_PUFF`, `CRATE`, `BARREL`, the pickup icons — 36
+constants total) aren't generated through the primitives, so they get a
+new `scaleTile()` helper instead: nearest-neighbor pixel-doubling via
+the existing `scaleSprite()`, wrapped around each literal array with a
+small script (matching brackets, not manual editing 36 multi-line
+arrays by hand). Unlike the procedural rigs, these don't get
+proportionally finer shading for free — a higher `WORLD_SCALE` just
+makes them blockier until hand-redrawn (Step 7). `hud.js`'s portrait
+crop dimensions now scale alongside the sprite canvas they crop from,
+as the plan flagged.
+
+Verified at `WORLD_SCALE=1`: a standalone script confirms sprite
+dimensions are unchanged, and a full browser regression (combat, F1
+debug overlay, the full roster re-rendered at 4-6x zoom) is visually
+identical to pre-Step-5 screenshots.
+
+**Step 6 — Full regression pass, then flip the switch. Tested; left at
+`WORLD_SCALE=1`.** Flipped to `WORLD_SCALE=2` locally (not committed at
+that value) and ran the regression: `SCREEN`/canvas backing store
+doubled correctly (512x448), every checked sprite's dimensions doubled
+exactly, entity hitboxes matched their sprite canvases exactly (e.g.
+Fang 88x120 hitbox = 88x120 `FANG_IDLE` canvas), and a full browser
+pass — title screen, gameplay, HUD, F1 debug-hitbox overlay through
+real combat — rendered with correct proportions throughout, confirmed
+via screenshot.
+
+Caught two more spatial literals during this pass that Steps 2-4 missed
+(same recurring lesson: verify against actual usage, not just names) —
+both in `main.js`: the initial player spawn positions passed to `new
+Player(...)` in `startNewGame()`/`startAttractMode()` were immediately
+*overwritten* by `loadStage()`'s own hardcoded `player.x = 120;
+player.z = 24;` reset (the actual bug behind two players spawning
+on top of each other at `WORLD_SCALE=2`, visible in an early
+screenshot before this fix), and `spawnPendingSummons()`'s summon
+offset (`e.x + (-30 or 30)`, `z: 6 + random*36`). Both fixed and
+reverified — players spawn correctly separated at `WORLD_SCALE=2` after
+the fix, and the whole regression re-confirmed unchanged at
+`WORLD_SCALE=1`.
+
+**Left at `WORLD_SCALE=1`** rather than shipping the 2x bump: the
+migration (Steps 1-5) is genuinely done and proven working end-to-end
+at `WORLD_SCALE=2`, but actually shipping a resolution change is a
+visible, user-facing decision distinct from building the plumbing for
+one — and at `WORLD_SCALE=2` today the game is only "correctly
+proportioned and slightly crisper," not yet visibly more detailed,
+since no art has been redrawn to use the extra budget (that's Step 7).
+Flipping the constant to 2 (and, if wanted, starting Step 7's art pass)
+is a one-line change away whenever that's the call.
 
 **Step 7 (future, beyond migration).** Incrementally hand-refine
 individual sprites/tiles to use the new pixel budget for real detail,

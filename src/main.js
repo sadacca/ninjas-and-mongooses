@@ -136,11 +136,11 @@ function loadStage(idx) {
   spawnCounter = 0;
   stageFrameTimer = 0;
 
-  player1.x = 120; player1.z = 24; player1.facing = 1;
+  player1.x = 120 * WORLD_SCALE; player1.z = 24 * WORLD_SCALE; player1.facing = 1;
   player1.tookDamageThisStage = false;
   entities = [player1];
   if (player2) {
-    player2.x = 100; player2.z = 24; player2.facing = 1;
+    player2.x = 100 * WORLD_SCALE; player2.z = 24 * WORLD_SCALE; player2.facing = 1;
     player2.tookDamageThisStage = false;
     entities.push(player2);
   }
@@ -152,8 +152,8 @@ function loadStage(idx) {
 
 function startNewGame(p1CharId, p2CharId) {
   continuesLeft = MAX_CONTINUES;
-  player1 = new Player(p1CharId, 1, { x: 120, z: 24 });
-  player2 = p2CharId ? new Player(p2CharId, 2, { x: 100, z: 24 }) : null;
+  player1 = new Player(p1CharId, 1, { x: 120 * WORLD_SCALE, z: 24 * WORLD_SCALE });
+  player2 = p2CharId ? new Player(p2CharId, 2, { x: 100 * WORLD_SCALE, z: 24 * WORLD_SCALE }) : null;
   loadStage(0);
   scene = Scene.GAMEPLAY;
 }
@@ -194,7 +194,7 @@ function returnToTitle() {
 // justPressed(2,'start') at once.
 function tryJoinPlayer2() {
   if (player2 || !justPressed(2, 'start')) return false;
-  player2 = new Player('rikki', 2, { x: player1.x - 20, z: player1.z, facing: player1.facing });
+  player2 = new Player('rikki', 2, { x: player1.x - 20 * WORLD_SCALE, z: player1.z, facing: player1.facing });
   entities.push(player2);
   return true;
 }
@@ -454,8 +454,8 @@ function spawnPendingSummons() {
     for (const spec of e.pendingSummons) {
       const orbitSlot = nextFreeOrbitSlot();
       entities.push(createEnemy(spec.typeId, {
-        x: e.x + (Math.random() < 0.5 ? -30 : 30),
-        z: 6 + Math.floor(Math.random() * 36),
+        x: e.x + (Math.random() < 0.5 ? -30 * WORLD_SCALE : 30 * WORLD_SCALE),
+        z: 6 * WORLD_SCALE + Math.floor(Math.random() * (36 * WORLD_SCALE)),
         facing: -1,
         orbitSlot,
         hpFraction: spec.hpFraction,
@@ -628,7 +628,7 @@ function updateTitleScene() {
 function startAttractMode() {
   attractMode = true;
   attractTimer = 0;
-  player1 = new Player('kage', 1, { x: 120, z: 24 });
+  player1 = new Player('kage', 1, { x: 120 * WORLD_SCALE, z: 24 * WORLD_SCALE });
   player1.invincible = true; // the demo is for show, not a real (losable) run
   player2 = null;
   loadStage(0);
