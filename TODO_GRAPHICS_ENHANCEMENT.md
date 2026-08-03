@@ -138,17 +138,28 @@ which undercut the game's own premise.
 - Payoff: backgrounds stop reading as a debug grid — high visibility since
   they're on-screen 100% of the time.
 
-### Phase 4 — Juice/FX polish
+### Phase 4 — Juice/FX polish — DONE
 **LOE: S.**
 
-- Multi-frame projectiles (shuriken spin, venom glob wobble) instead of
-  single static frames.
-- Hit-spark and dust-puff sprites on impacts/landings (small particle
-  spawner reusing `drawSprite` for tiny 4x4/6x6 frames).
-- Restyle the HUD: bitmap-font text instead of raw `8px monospace`, framed
-  health/meter bars with end-caps, boss nameplate banner art.
-- Payoff: cheap relative to the other phases, disproportionate improvement
-  to "finished game" feel.
+- `SHURIKEN_SPIN` (2-frame highlight alternation) and `VENOM_GLOB_WOBBLE`
+  (3-frame squash/stretch) in sprites.js; `Projectile` (entity.js) now
+  detects a multi-frame sprite list and cycles it on `PROJECTILE.FRAME_HOLD`
+  (data.js), same pattern as Player/Enemy's `animFrame`.
+- New `HIT_SPARK` (2-frame pop) and `DUST_PUFF` (1-frame) sprites; `spawnImpactSparks()` / `spawnDust()` / `spawnDefeatPoof()` in particles.js now
+  attach real frames instead of a flat color, and `drawParticles()` calls
+  `drawSprite()` centered on each particle instead of `fillRect`.
+- Framed health/super bars with end-cap posts and a lit top-edge bevel
+  (hud.js's `drawBar()`, reused by the boss bar in main.js), plus a dark
+  plate with tapered wings behind the boss nameplate instead of bare text
+  on the background.
+- Deferred: a true bitmap font. Replacing every HUD string (names, scores,
+  combo counts, live variable-length text) with hand-authored pixel glyphs
+  is a full subsystem (~40 glyphs at minimum) on its own, disproportionate
+  to this phase's "S" sizing — the framed-bar/banner work already gets
+  most of the "finished game" payoff this phase targeted. Worth scoping
+  as its own phase if pursued.
+- Payoff: attacks, projectiles, and impacts read as live/kinetic instead of
+  static icons, and the HUD stops looking like debug-overlay rectangles.
 
 ### Phase 5 — Double the native pixel budget (proposed, not started)
 **LOE: L (bigger than any phase above — touches gameplay-feel code, not

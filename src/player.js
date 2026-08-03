@@ -17,7 +17,7 @@ import {
   RIKKI_ATTACK1, RIKKI_ATTACK2, RIKKI_ATTACK3, RIKKI_JUMP_ATTACK,
   RIKKI_DASH, RIKKI_DASH_ATTACK, RIKKI_GRAB, RIKKI_CAST,
   RIKKI_HURT, RIKKI_KNOCKDOWN, RIKKI_GETUP,
-  SHURIKEN,
+  SHURIKEN_SPIN,
 } from './sprites.js';
 
 const IDLE_FRAME_HOLD = 20; // logic frames per idle animation frame (slow)
@@ -276,7 +276,7 @@ export class Player extends Entity {
         vx: dir * SPECIAL.PROJECTILE_SPEED,
         vz: 0,
         damage: this.stats.special.damage,
-        sprite: SHURIKEN,
+        sprite: SHURIKEN_SPIN,
         owner: this,
         refundAmount: this.specialCost,
         lifeFrames: SPECIAL.PROJECTILE_LIFE_FRAMES,

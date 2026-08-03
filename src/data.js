@@ -391,6 +391,7 @@ export const COBRA_AI = {
 // Generic projectile behavior (§1.4, Commit 16).
 export const PROJECTILE = {
   LIFE_FRAMES: 120,
+  FRAME_HOLD: 4, // logic frames per in-flight animation frame (spin/wobble, §4)
 };
 
 // Breakables and pickups (§3 Commit 23).

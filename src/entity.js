@@ -6,7 +6,7 @@
 // z = depth on the floor, clamped to [FLOOR.Z_MIN, FLOOR.Z_MAX] (0 = front, 48 = back)
 // y = height off the ground (0 = standing), only affected by gravity
 
-import { PHYSICS, FLOOR, FEEL, KNOCKBACK } from './data.js';
+import { PHYSICS, FLOOR, FEEL, KNOCKBACK, PROJECTILE } from './data.js';
 
 export class Entity {
   constructor({ x = 0, y = 0, z = 0, w = 16, h = 24, facing = 1 } = {}) {
@@ -204,7 +204,13 @@ export class Projectile extends Entity {
     this.vz = vz;
     this.damage = damage;
     this.owner = owner;
-    this.sprite = sprite;
+    // `sprite` may be a single frame (array of row-strings) or a list of
+    // frames (array of arrays) for in-flight animation (spin/wobble, §4
+    // Juice/FX polish) — detect by checking whether the first element is
+    // itself an array rather than a row-string.
+    this.frames = Array.isArray(sprite) && Array.isArray(sprite[0]) ? sprite : [sprite];
+    this.animFrame = 0;
+    this.animTimer = 0;
     this.lifeTimer = lifeFrames;
     this.destroyed = false;
     this.hitTargets = new Set(); // hits at most one target before being destroyed
@@ -216,10 +222,17 @@ export class Projectile extends Entity {
   updateBehavior() {
     this.lifeTimer--;
     if (this.lifeTimer <= 0) this.destroyed = true;
+    if (this.frames.length > 1) {
+      this.animTimer++;
+      if (this.animTimer >= PROJECTILE.FRAME_HOLD) {
+        this.animTimer = 0;
+        this.animFrame = (this.animFrame + 1) % this.frames.length;
+      }
+    }
   }
 
   getSprite() {
-    return this.sprite;
+    return this.frames[this.animFrame];
   }
 }
 

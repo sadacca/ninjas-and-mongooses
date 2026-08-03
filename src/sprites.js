@@ -569,6 +569,81 @@ export const VENOM_GLOB = [
   '........',
 ];
 
+// 2-frame glint alternation — cheap "spin" readable at 3x scale without a
+// true rotation (a 4-point shuriken looks near-identical at 90-degree
+// rotation increments anyway; what sells the spin is the highlight moving).
+export const SHURIKEN_SPIN = [
+  SHURIKEN,
+  [
+    '........',
+    '...kk...',
+    '..kllk..',
+    '.kwwwwk.',
+    'kwlwwlwk',
+    '.kwwwwk.',
+    '..kllk..',
+    '...kk...',
+  ],
+];
+
+// 3-frame squash/stretch wobble (§4 Juice/FX polish) so the venom glob
+// reads as a wet, unstable blob instead of a static icon in flight.
+export const VENOM_GLOB_WOBBLE = [
+  VENOM_GLOB,
+  [
+    '........',
+    '.kgggk..',
+    'kgGGGgk.',
+    'kgGyyGgk',
+    'kgGyyGgk',
+    'kgGGGgk.',
+    '.kgggk..',
+    '........',
+  ],
+  [
+    '...kk...',
+    '..kggk..',
+    '..kGGk..',
+    '.kGyyGk.',
+    '.kGyyGk.',
+    '..kGGk..',
+    '..kggk..',
+    '...kk...',
+  ],
+];
+
+// --- Particle sprites — 6x6 (§4 Juice/FX polish) ---------------------------
+// Small drawSprite-based frames for impact/landing FX, replacing plain
+// colored rects for the two effects players see most often.
+
+export const HIT_SPARK = [
+  [
+    '..kk..',
+    '.kyyk.',
+    'kywwyk',
+    'kywwyk',
+    '.kyyk.',
+    '..kk..',
+  ],
+  [
+    '......',
+    '..kk..',
+    '.kwwk.',
+    '.kwwk.',
+    '..kk..',
+    '......',
+  ],
+];
+
+export const DUST_PUFF = [
+  '......',
+  '.llll.',
+  'l....l',
+  'l....l',
+  '.llll.',
+  '......',
+];
+
 // --- Stage 1: Moonlit Rooftops tiles — 16x16 (§3 Commit 22) ----------------
 
 export const ROOFTOP_TILE = [

@@ -20,7 +20,7 @@ import {
   VIPER_IDLE, VIPER_WALK, VIPER_WINDUP, VIPER_ATTACK, VIPER_HURT, VIPER_KNOCKDOWN, VIPER_GETUP,
   NAGA_IDLE, NAGA_WALK, NAGA_WINDUP, NAGA_ATTACK, NAGA_HURT, NAGA_KNOCKDOWN, NAGA_GETUP,
   OURO_IDLE, OURO_WALK, OURO_TELEGRAPH, OURO_ATTACK, OURO_COILSLAM, OURO_HURT, OURO_KNOCKDOWN, OURO_GETUP,
-  VENOM_GLOB,
+  VENOM_GLOB_WOBBLE,
 } from './sprites.js';
 
 const IDLE_FRAME_HOLD = 24;
@@ -545,7 +545,7 @@ export class SpittingCobraEnemy extends Enemy {
       vx: dir * COBRA_AI.PROJECTILE_SPEED,
       vz: 0,
       damage: this.cfg.spitDamage,
-      sprite: VENOM_GLOB,
+      sprite: VENOM_GLOB_WOBBLE,
       lifeFrames: PROJECTILE.LIFE_FRAMES,
     });
   }
@@ -937,7 +937,7 @@ export class NagaPriestessBoss extends Enemy {
       vx: dir * BOSSES.nagaPriestess.boltSpeed,
       vz: 0,
       damage: BOSSES.nagaPriestess.boltDamage,
-      sprite: VENOM_GLOB,
+      sprite: VENOM_GLOB_WOBBLE,
       lifeFrames: PROJECTILE.LIFE_FRAMES,
     });
   }
