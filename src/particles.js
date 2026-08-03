@@ -5,11 +5,14 @@
 // visual noise.
 
 import { SCREEN } from './data.js';
+import { drawSprite } from './gfx.js';
+import { HIT_SPARK, DUST_PUFF } from './sprites.js';
 
 const MAX_PARTICLES = 100;
 const MAX_AMBIENT = 40;
+const SPRITE_FRAME_HOLD = 3; // logic frames per particle animation frame
 
-let particles = []; // world-space: { x, y, z, vx, vy, life, maxLife, color, size }
+let particles = []; // world-space: { x, y, z, vx, vy, life, maxLife, ...color+size or frames }
 let ambientParticles = []; // screen-space, independent of camera/world position
 
 function spawn(p) {
@@ -18,14 +21,18 @@ function spawn(p) {
 }
 
 // --- World-space effects, positioned/projected like any other entity -------
+// Hit-sparks and dust puffs are real drawSprite() frames (§4 Juice/FX
+// polish) rather than plain colored rects — `frames`/`animFrame`/
+// `animTimer` drive their in-place animation the same way Projectile does.
 
-export function spawnImpactSparks(x, y, z, color = '#f8d848') {
+export function spawnImpactSparks(x, y, z) {
   for (let i = 0; i < 5; i++) {
     const angle = Math.random() * Math.PI * 2;
     const speed = 0.6 + Math.random() * 1.2;
     spawn({
       x, y: y + 8, z, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * 0.6,
-      life: 10 + Math.random() * 6, maxLife: 16, color, size: 1,
+      life: 10 + Math.random() * 6, maxLife: 16,
+      frames: HIT_SPARK, animFrame: 0, animTimer: 0,
     });
   }
 }
@@ -35,7 +42,8 @@ export function spawnDust(x, z, count = 3) {
     spawn({
       x: x + (Math.random() * 8 - 4), y: 0, z: z + (Math.random() * 4 - 2),
       vx: Math.random() * 0.6 - 0.3, vy: 0.3 + Math.random() * 0.3,
-      life: 14 + Math.random() * 8, maxLife: 22, color: '#9090a8', size: 1,
+      life: 14 + Math.random() * 8, maxLife: 22,
+      frames: [DUST_PUFF], animFrame: 0, animTimer: 0,
     });
   }
 }
@@ -46,7 +54,8 @@ export function spawnDefeatPoof(x, y, z) {
     const speed = 0.4 + Math.random() * 0.8;
     spawn({
       x, y: y + 10, z, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * 0.5 + 0.3,
-      life: 16 + Math.random() * 10, maxLife: 26, color: '#d0d0d8', size: 2,
+      life: 16 + Math.random() * 10, maxLife: 26,
+      frames: [DUST_PUFF], animFrame: 0, animTimer: 0,
     });
   }
 }
@@ -59,17 +68,27 @@ export function tickParticles() {
     p.x += p.vx;
     p.y += p.vy;
     p.life--;
-    if (p.life <= 0) particles.splice(i, 1);
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    if (p.frames.length > 1) {
+      p.animTimer++;
+      if (p.animTimer >= SPRITE_FRAME_HOLD) {
+        p.animTimer = 0;
+        p.animFrame = (p.animFrame + 1) % p.frames.length;
+      }
+    }
   }
 }
 
 // Projects through the same camera/floor rule every entity uses (§1.1's
-// screenX = x - camera.x, screenY = floorTop + z - y).
+// screenX = x - camera.x, screenY = floorTop + z - y), centering each
+// sprite frame on the particle's position.
 export function drawParticles(ctx, camera, floorTop) {
   for (const p of particles) {
+    const frame = p.frames[p.animFrame];
+    const w = frame[0].length;
+    const h = frame.length;
     ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-    ctx.fillStyle = p.color;
-    ctx.fillRect(Math.round(p.x - camera.x), Math.round(floorTop + p.z - p.y), p.size, p.size);
+    drawSprite(ctx, frame, p.x - camera.x - w / 2, floorTop + p.z - p.y - h / 2);
   }
   ctx.globalAlpha = 1;
 }

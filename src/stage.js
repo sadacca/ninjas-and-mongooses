@@ -9,10 +9,12 @@
 import { CAMERA, FLOOR } from './data.js';
 import { drawSprite } from './gfx.js';
 import {
-  ROOFTOP_TILE, ROOFTOP_TILE_WINDOW, SKY_TILE, FLOOR_TILE, CRATE, BARREL,
-  DUSK_SKY_TILE, BAMBOO_STALK_TILE, FOREST_FLOOR_TILE,
-  TEMPLE_WALL_TILE, TEMPLE_PILLAR_TILE, TEMPLE_FLOOR_TILE,
-  LAVA_GLOW_TILE, FORTRESS_WALL_TILE, FORTRESS_FLOOR_TILE,
+  ROOFTOP_TILE, ROOFTOP_TILE_WINDOW, ROOFTOP_CHIMNEY_TILE, ROOFTOP_ANTENNA_TILE, ROOFTOP_LAUNDRY_TILE,
+  SKY_TILE, FLOOR_TILE, FLOOR_TILE_CRACKED, CRATE, BARREL,
+  DUSK_SKY_TILE, BAMBOO_STALK_TILE, BAMBOO_LANTERN_TILE, FOREST_FLOOR_TILE, FOREST_FLOOR_MOSS_TILE,
+  TEMPLE_WALL_TILE, TEMPLE_TORCH_TILE, TEMPLE_PILLAR_TILE, TEMPLE_PILLAR_CARVED_TILE,
+  TEMPLE_FLOOR_TILE, TEMPLE_FLOOR_CRACKED_TILE,
+  LAVA_GLOW_TILE, FORTRESS_WALL_TILE, FORTRESS_SPIKE_TILE, FORTRESS_FLOOR_TILE, FORTRESS_FLOOR_GLOW_TILE,
 } from './sprites.js';
 
 const TILE_SIZE = 16;
@@ -96,25 +98,34 @@ export function buildStage1() {
           drawSprite(ctx, SKY_TILE, screenX + TILE_SIZE * 2, 24);
         },
       },
-      // Mid rooftops: the skyline silhouette (0.5x camera speed).
+      // Mid rooftops: the skyline silhouette (0.5x camera speed). Chimneys/
+      // antennae/a laundry line break up the repeat instead of a uniform
+      // ROOFTOP_TILE grid (§4 Environment art pass).
       {
         speedMult: CAMERA.MID_LAYER_SPEED,
         tileWidth: TILE_SIZE * 3,
         drawTile(ctx, screenX, i) {
           const top = FLOOR.TOP - TILE_SIZE * 3;
           for (let row = 0; row < 3; row++) {
-            const tile = row === 1 && i % 3 === 0 ? ROOFTOP_TILE_WINDOW : ROOFTOP_TILE;
+            let tile = ROOFTOP_TILE;
+            if (row === 0 && i % 5 === 2) tile = ROOFTOP_CHIMNEY_TILE;
+            else if (row === 0 && i % 7 === 4) tile = ROOFTOP_ANTENNA_TILE;
+            else if (row === 1 && i % 3 === 0) tile = ROOFTOP_TILE_WINDOW;
+            else if (row === 2 && i % 4 === 1) tile = ROOFTOP_LAUNDRY_TILE;
             drawSprite(ctx, tile, screenX, top + row * TILE_SIZE);
           }
         },
       },
-      // Floor: full camera speed, tiled rooftop surface the fight happens on.
+      // Floor: full camera speed, tiled rooftop surface the fight happens
+      // on. A cracked variant scatters in so it doesn't read as a debug
+      // grid (§4).
       {
         speedMult: CAMERA.FLOOR_LAYER_SPEED,
         tileWidth: TILE_SIZE,
-        drawTile(ctx, screenX) {
+        drawTile(ctx, screenX, i) {
           for (let row = 0; row < 4; row++) {
-            drawSprite(ctx, FLOOR_TILE, screenX, FLOOR.TOP + row * TILE_SIZE);
+            const tile = (i + row) % 6 === 0 ? FLOOR_TILE_CRACKED : FLOOR_TILE;
+            drawSprite(ctx, tile, screenX, FLOOR.TOP + row * TILE_SIZE);
           }
         },
       },
@@ -150,22 +161,26 @@ export function buildStage2() {
           drawSprite(ctx, DUSK_SKY_TILE, screenX, 0);
         },
       },
+      // A lantern hangs in occasionally instead of a uniform stalk repeat (§4).
       {
         speedMult: CAMERA.MID_LAYER_SPEED,
         tileWidth: TILE_SIZE * 2,
-        drawTile(ctx, screenX) {
+        drawTile(ctx, screenX, i) {
           const top = FLOOR.TOP - TILE_SIZE * 3;
           for (let row = 0; row < 3; row++) {
-            drawSprite(ctx, BAMBOO_STALK_TILE, screenX, top + row * TILE_SIZE);
+            const tile = row === 0 && i % 4 === 2 ? BAMBOO_LANTERN_TILE : BAMBOO_STALK_TILE;
+            drawSprite(ctx, tile, screenX, top + row * TILE_SIZE);
           }
         },
       },
+      // Moss patches scatter into the floor repeat (§4).
       {
         speedMult: CAMERA.FLOOR_LAYER_SPEED,
         tileWidth: TILE_SIZE,
-        drawTile(ctx, screenX) {
+        drawTile(ctx, screenX, i) {
           for (let row = 0; row < 4; row++) {
-            drawSprite(ctx, FOREST_FLOOR_TILE, screenX, FLOOR.TOP + row * TILE_SIZE);
+            const tile = (i + row) % 5 === 0 ? FOREST_FLOOR_MOSS_TILE : FOREST_FLOOR_TILE;
+            drawSprite(ctx, tile, screenX, FLOOR.TOP + row * TILE_SIZE);
           }
         },
       },
@@ -193,26 +208,37 @@ export function buildStage3() {
     width: 1200,
     name: 'Serpent Temple',
     layers: [
+      // A large lit torch scatters into the wall repeat (§4).
       {
         speedMult: CAMERA.FAR_LAYER_SPEED,
         tileWidth: TILE_SIZE,
-        drawTile(ctx, screenX) {
+        drawTile(ctx, screenX, i) {
           const top = FLOOR.TOP - TILE_SIZE * 3;
-          for (let row = 0; row < 3; row++) drawSprite(ctx, TEMPLE_WALL_TILE, screenX, top + row * TILE_SIZE);
+          for (let row = 0; row < 3; row++) {
+            const tile = row === 1 && i % 6 === 3 ? TEMPLE_TORCH_TILE : TEMPLE_WALL_TILE;
+            drawSprite(ctx, tile, screenX, top + row * TILE_SIZE);
+          }
         },
       },
+      // Alternates plain/carved pillars instead of one column stamped
+      // identically at every spacing (§4).
       {
         speedMult: CAMERA.MID_LAYER_SPEED,
         tileWidth: TILE_SIZE * 4,
-        drawTile(ctx, screenX) {
-          drawSprite(ctx, TEMPLE_PILLAR_TILE, screenX, FLOOR.TOP - TILE_SIZE * 3);
+        drawTile(ctx, screenX, i) {
+          const tile = i % 2 === 0 ? TEMPLE_PILLAR_CARVED_TILE : TEMPLE_PILLAR_TILE;
+          drawSprite(ctx, tile, screenX, FLOOR.TOP - TILE_SIZE * 3);
         },
       },
+      // Cracked flagstones scatter into the floor repeat (§4).
       {
         speedMult: CAMERA.FLOOR_LAYER_SPEED,
         tileWidth: TILE_SIZE,
-        drawTile(ctx, screenX) {
-          for (let row = 0; row < 4; row++) drawSprite(ctx, TEMPLE_FLOOR_TILE, screenX, FLOOR.TOP + row * TILE_SIZE);
+        drawTile(ctx, screenX, i) {
+          for (let row = 0; row < 4; row++) {
+            const tile = (i + row) % 7 === 0 ? TEMPLE_FLOOR_CRACKED_TILE : TEMPLE_FLOOR_TILE;
+            drawSprite(ctx, tile, screenX, FLOOR.TOP + row * TILE_SIZE);
+          }
         },
       },
     ],
@@ -247,19 +273,27 @@ export function buildStage4() {
           for (let row = 0; row < 3; row++) drawSprite(ctx, LAVA_GLOW_TILE, screenX, top + row * TILE_SIZE);
         },
       },
+      // A hanging spiked chain scatters into the wall repeat (§4).
       {
         speedMult: CAMERA.MID_LAYER_SPEED,
         tileWidth: TILE_SIZE * 3,
-        drawTile(ctx, screenX) {
+        drawTile(ctx, screenX, i) {
           const top = FLOOR.TOP - TILE_SIZE * 3;
-          for (let row = 0; row < 3; row++) drawSprite(ctx, FORTRESS_WALL_TILE, screenX, top + row * TILE_SIZE);
+          for (let row = 0; row < 3; row++) {
+            const tile = row === 0 && i % 5 === 1 ? FORTRESS_SPIKE_TILE : FORTRESS_WALL_TILE;
+            drawSprite(ctx, tile, screenX, top + row * TILE_SIZE);
+          }
         },
       },
+      // Brighter pulsing runes scatter into the floor repeat (§4).
       {
         speedMult: CAMERA.FLOOR_LAYER_SPEED,
         tileWidth: TILE_SIZE,
-        drawTile(ctx, screenX) {
-          for (let row = 0; row < 4; row++) drawSprite(ctx, FORTRESS_FLOOR_TILE, screenX, FLOOR.TOP + row * TILE_SIZE);
+        drawTile(ctx, screenX, i) {
+          for (let row = 0; row < 4; row++) {
+            const tile = (i + row) % 6 === 0 ? FORTRESS_FLOOR_GLOW_TILE : FORTRESS_FLOOR_TILE;
+            drawSprite(ctx, tile, screenX, FLOOR.TOP + row * TILE_SIZE);
+          }
         },
       },
     ],

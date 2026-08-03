@@ -62,17 +62,28 @@ export function tickCombos(players) {
   }
 }
 
+// Framed bar with end-caps (§4 Juice/FX polish): a black frame, a squat
+// end-cap post at each side taller than the fill track, and a 1px highlight
+// on the fill's top edge so it reads as a lit bevel instead of a flat rect.
 function drawBar(ctx, x, y, w, h, pct, ghostPct, fillColor, ghostColor) {
   ctx.fillStyle = '#000000';
-  ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+  ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+  ctx.fillStyle = '#68686f';
+  ctx.fillRect(x - 2, y - 1, 1, h + 2);
+  ctx.fillRect(x + w + 1, y - 1, 1, h + 2);
   ctx.fillStyle = '#241018';
   ctx.fillRect(x, y, w, h);
   if (ghostPct > pct) {
     ctx.fillStyle = ghostColor;
     ctx.fillRect(x, y, Math.max(0, w * ghostPct), h);
   }
+  const fillW = Math.max(0, w * pct);
   ctx.fillStyle = fillColor;
-  ctx.fillRect(x, y, Math.max(0, w * pct), h);
+  ctx.fillRect(x, y, fillW, h);
+  if (fillW > 0 && h > 2) {
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(x, y, fillW, 1);
+  }
 }
 
 function drawPanel(ctx, player, playerNum, panelX) {

@@ -739,18 +739,43 @@ function drawBossHealthBar(bossGroup) {
   const hp = bossGroup.reduce((sum, b) => sum + Math.max(0, b.hp), 0);
   const maxHp = bossGroup.reduce((sum, b) => sum + b.maxHp, 0);
 
+  // Framed bar with end-cap posts, matching the player HUD bars (§4).
   ctx.fillStyle = '#000000';
-  ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
+  ctx.fillRect(barX - 2, barY - 2, barW + 4, barH + 4);
+  ctx.fillStyle = '#68686f';
+  ctx.fillRect(barX - 2, barY - 1, 1, barH + 2);
+  ctx.fillRect(barX + barW + 1, barY - 1, 1, barH + 2);
   ctx.fillStyle = '#3a0a0a';
   ctx.fillRect(barX, barY, barW, barH);
   const pct = maxHp > 0 ? Math.max(0, hp / maxHp) : 0;
+  const fillW = barW * pct;
   ctx.fillStyle = '#d03030';
-  ctx.fillRect(barX, barY, barW * pct, barH);
+  ctx.fillRect(barX, barY, fillW, barH);
+  if (fillW > 0) {
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.fillRect(barX, barY, fillW, 1);
+  }
+
+  // Nameplate banner: a dark trapezoid-ish plate (wide bar + tapered end
+  // wings) behind the boss name instead of bare text on the background.
+  const name = bossGroup[0].name.toUpperCase();
+  const plateY = barY + barH + 3;
+  const plateH = 8;
+  const plateW = Math.max(40, name.length * 6 + 10);
+  const plateX = SCREEN.W / 2 - plateW / 2;
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(plateX, plateY, plateW, plateH);
+  ctx.fillRect(plateX - 6, plateY + 2, 6, plateH - 4);
+  ctx.fillRect(plateX + plateW, plateY + 2, 6, plateH - 4);
+  ctx.fillStyle = '#3a0a0a';
+  ctx.fillRect(plateX + 1, plateY + 1, plateW - 2, plateH - 2);
+  ctx.fillStyle = '#d03030';
+  ctx.fillRect(plateX + 1, plateY + 1, plateW - 2, 1);
 
   ctx.font = '8px monospace';
   ctx.fillStyle = '#f4f4f4';
   ctx.textAlign = 'center';
-  ctx.fillText(bossGroup[0].name.toUpperCase(), SCREEN.W / 2, barY + barH + 9);
+  ctx.fillText(name, SCREEN.W / 2, plateY + plateH - 2);
   ctx.textAlign = 'left';
 
   if (bossGroup.some((b) => b.aiState === 'entrance')) {

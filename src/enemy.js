@@ -20,7 +20,7 @@ import {
   VIPER_IDLE, VIPER_WALK, VIPER_WINDUP, VIPER_ATTACK, VIPER_HURT, VIPER_KNOCKDOWN, VIPER_GETUP,
   NAGA_IDLE, NAGA_WALK, NAGA_WINDUP, NAGA_ATTACK, NAGA_HURT, NAGA_KNOCKDOWN, NAGA_GETUP,
   OURO_IDLE, OURO_WALK, OURO_TELEGRAPH, OURO_ATTACK, OURO_COILSLAM, OURO_HURT, OURO_KNOCKDOWN, OURO_GETUP,
-  VENOM_GLOB,
+  VENOM_GLOB_WOBBLE,
 } from './sprites.js';
 
 const IDLE_FRAME_HOLD = 24;
@@ -50,7 +50,7 @@ const SPRITE_SETS = {
     idle: CONSTRICTOR_IDLE,
     walk: CONSTRICTOR_WALK,
     windup: [CONSTRICTOR_WINDUP],
-    attack: [CONSTRICTOR_ATTACK],
+    attack: CONSTRICTOR_ATTACK,
     squeeze: [CONSTRICTOR_SQUEEZE],
     hurt: [CONSTRICTOR_HURT],
     knockdown: [CONSTRICTOR_KNOCKDOWN],
@@ -69,7 +69,7 @@ const SPRITE_SETS = {
     idle: MAMBA_IDLE,
     walk: MAMBA_WALK,
     windup: [MAMBA_WINDUP],
-    attack: [MAMBA_ATTACK],
+    attack: MAMBA_ATTACK,
     block: [MAMBA_BLOCK],
     hurt: [MAMBA_HURT],
     knockdown: [MAMBA_KNOCKDOWN],
@@ -79,8 +79,8 @@ const SPRITE_SETS = {
     idle: FANG_IDLE,
     walk: FANG_WALK,
     telegraph: [FANG_TELEGRAPH],
-    charge: [FANG_CHARGE],
-    groundpound: [FANG_GROUNDPOUND],
+    charge: FANG_CHARGE,
+    groundpound: FANG_GROUNDPOUND,
     hurt: [FANG_HURT],
     knockdown: [FANG_KNOCKDOWN],
     getup: [FANG_GETUP],
@@ -282,6 +282,15 @@ export class Enemy extends Entity {
     this.hitboxActive =
       localFrame >= ENEMY_AI.ATTACK_ACTIVE_START_FRAME && localFrame <= ENEMY_AI.ATTACK_ACTIVE_END_FRAME;
     this.state = 'attack';
+
+    // Anticipation -> strike -> recoil (§4 Phase 2), synced to the actual
+    // hitbox window rather than a static pose for the whole attack. Enemies
+    // whose 'attack' set is still a single frame (unaffected by Phase 2)
+    // just clamp to index 0 here — this is a no-op for them.
+    const frames = this.spriteFrames();
+    const poseIndex = localFrame < ENEMY_AI.ATTACK_ACTIVE_START_FRAME ? 0
+      : localFrame <= ENEMY_AI.ATTACK_ACTIVE_END_FRAME ? 1 : 2;
+    this.animFrame = Math.min(poseIndex, frames.length - 1);
 
     if (this.aiTimer >= cycleLength * this.comboHits) {
       this.aiState = 'recover';
@@ -545,7 +554,7 @@ export class SpittingCobraEnemy extends Enemy {
       vx: dir * COBRA_AI.PROJECTILE_SPEED,
       vz: 0,
       damage: this.cfg.spitDamage,
-      sprite: VENOM_GLOB,
+      sprite: VENOM_GLOB_WOBBLE,
       lifeFrames: PROJECTILE.LIFE_FRAMES,
     });
   }
@@ -703,6 +712,10 @@ export class FangBoss extends Enemy {
     this.hitboxActive = true;
     this.attackDamage = BOSSES.fang.chargeDamage;
     this.attackKnocksDown = true;
+    // Lunge -> trailing pose (§4 Phase 2) instead of one static frame for
+    // the whole charge.
+    const frames = this.spriteFrames();
+    this.animFrame = Math.min(this.aiTimer <= 9 ? 0 : 1, frames.length - 1);
     if (this.aiTimer >= 18) {
       this.aiState = 'recover';
       this.aiTimer = 0;
@@ -722,6 +735,9 @@ export class FangBoss extends Enemy {
     this.hitboxActive = this.aiTimer <= 10;
     this.attackDamage = BOSSES.fang.groundPoundDamage;
     this.attackKnocksDown = true;
+    // Slam -> aftermath pose (§4 Phase 2) instead of one static frame.
+    const frames = this.spriteFrames();
+    this.animFrame = Math.min(this.aiTimer <= 12 ? 0 : 1, frames.length - 1);
     if (this.aiTimer >= 24) {
       this.aiState = 'recover';
       this.aiTimer = 0;
@@ -937,7 +953,7 @@ export class NagaPriestessBoss extends Enemy {
       vx: dir * BOSSES.nagaPriestess.boltSpeed,
       vz: 0,
       damage: BOSSES.nagaPriestess.boltDamage,
-      sprite: VENOM_GLOB,
+      sprite: VENOM_GLOB_WOBBLE,
       lifeFrames: PROJECTILE.LIFE_FRAMES,
     });
   }

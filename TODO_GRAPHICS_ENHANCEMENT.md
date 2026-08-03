@@ -1,6 +1,7 @@
 # Graphics Enhancement Plan — 8-bit/16-bit Visual Target
 
-Status: Phases 0-1 done. Tracks the work to take the game's sprite and
+Status: Phases 0-4 done; Phase 5 is a roadmap proposal, not started. Tracks
+the work to take the game's sprite and
 tile art from its current placeholder/procedural look to something evocative
 of era-authentic 8-bit (NES) or 16-bit (SNES) console art. Nothing in this
 doc changes gameplay code or feel-tuning — it's scoped to `gfx.js`,
@@ -116,39 +117,95 @@ which undercut the game's own premise.
   size does real work signaling "animal" vs. "human" instead of just being
   set dressing.
 
-### Phase 2 — Boss & mid-tier enemy silhouettes
+### Phase 2 — Boss & mid-tier enemy silhouettes — DONE
 **LOE: M.**
 
-- Hand-tune unique silhouettes for Constrictor, Mamba Ninja, and Fang
-  (boss) instead of the scaled-up grunt rig — bosses need actual
-  high-detail art, not `scaleSprite()` applied to low-detail source frames.
-- Add anticipation/impact in-between attack frames (windup -> strike ->
-  recoil) instead of the current two-pose jump cut.
+- New `buildConstrictorNaga()` (22x30): wider hood, a light-grey armor-plate
+  band across the torso, and a thicker tail — reads as "bulky and armored"
+  instead of a recolored grunt.
+- New `buildMambaNaga()` (22x30): a shinobi mask band over the lower face
+  instead of a crest, and a sleeker hood — mirrors the player's own ninja
+  per its original design intent instead of reading as another grunt.
+  Torso/arm/tail coordinates are unchanged from the shared `buildNaga()`
+  rig; only the head reads differently.
+- New `buildFangBoss()` (44x60, native resolution): replaces
+  `scaleSprite(buildNaga(...), 2, 2)` — a hand-authored boss silhouette
+  with a spiked hood and clawed hands that pixel-doubling could never
+  produce, not just the grunt rig blown up.
+- Anticipation -> strike -> recoil in-between attack frames, synced to the
+  actual hitbox-active window rather than added as separate cosmetic
+  timing: `enemy.js`'s `doAttack()` now picks `CONSTRICTOR_ATTACK`/
+  `MAMBA_ATTACK`'s 3 frames by comparing the attack's `localFrame` against
+  `ENEMY_AI.ATTACK_ACTIVE_START_FRAME`/`END_FRAME`, and Fang's
+  `doCharge()`/`doGroundpound()` do the same 2-frame lunge/trail and
+  slam/aftermath switch on `aiTimer`. Verified the exact frame sequence
+  via a standalone script driving the real `Enemy`/`FangBoss` classes
+  (strike frame lines up with `hitboxActive` exactly).
+- Scoped to the 3 enemies the original bullet named, matching its own
+  stated boundary ("the fights players spend the most time in") — the
+  remaining grunts (viperGrunt, sidewinder, spittingCobra) and the other 3
+  bosses keep single-frame attacks. Their `doAttack()`/generic frame
+  selection degrades safely to frame 0 (verified: `Math.min(poseIndex,
+  frames.length - 1)` clamps for any single-frame set), so extending this
+  to more enemies later is just adding frames to their sprite arrays, no
+  further animation-code changes needed.
 - Payoff: the fights players spend the most time in (arena locks, boss
-  fight) read as intentional rather than placeholder.
+  fight) read as intentional rather than placeholder — both in silhouette
+  and in how the attacks themselves move.
 
-### Phase 3 — Environment art pass
+### Phase 3 — Environment art pass — DONE
 **LOE: S-M.**
 
-- Replace `ROOFTOP_TILE`/`FLOOR_TILE`'s stripe patterns with real tile
-  variants (edge, corner, window, damaged) and scattered detail props
-  (chimneys, antennae, laundry lines) on the mid parallax layer instead of
-  a uniform repeat.
-- Consider a 4th foreground parallax layer for depth, if perf allows.
-- Payoff: backgrounds stop reading as a debug grid — high visibility since
-  they're on-screen 100% of the time.
+Delivered for all 4 stages, not just Stage 1 — the "debug grid" critique
+applied equally to Bamboo Forest, Serpent Temple, and The Coil Fortress.
 
-### Phase 4 — Juice/FX polish
+- Floor layers: a damaged/variant tile (`FLOOR_TILE_CRACKED`,
+  `FOREST_FLOOR_MOSS_TILE`, `TEMPLE_FLOOR_CRACKED_TILE`,
+  `FORTRESS_FLOOR_GLOW_TILE`) scattered in via `(i + row) % N` instead of
+  every floor tile being pixel-identical.
+- Mid/far layers: scattered detail props instead of a uniform repeat —
+  chimneys/an antenna/a laundry line on Stage 1's skyline
+  (`ROOFTOP_CHIMNEY_TILE`, `ROOFTOP_ANTENNA_TILE`, `ROOFTOP_LAUNDRY_TILE`),
+  a hanging lantern on Stage 2's bamboo (`BAMBOO_LANTERN_TILE`), a lit
+  torch and alternating plain/carved pillars on Stage 3
+  (`TEMPLE_TORCH_TILE`, `TEMPLE_PILLAR_CARVED_TILE`), and a hanging spiked
+  chain on Stage 4's walls (`FORTRESS_SPIKE_TILE`).
+- Every new tile reuses only the 16 static `PALETTE` keys (not the Phase 0
+  material-ramp pool, which claims chars dynamically at runtime) and was
+  verified 16x16 with valid palette characters via a standalone Node
+  script before wiring into stage.js, then visually confirmed rendering
+  correctly (all 4 stages, 2 camera positions each, no console errors).
+- Deferred: the 4th foreground parallax layer floated as a "consider... if
+  perf allows" option in the original scope. Skipped this pass to keep
+  the phase at its stated S-M size — the mid/far layer variety above
+  already delivers the "stops reading as a debug grid" payoff on its own.
+  Worth a follow-up phase if more depth is wanted.
+- Payoff: all 4 stages' backgrounds now read as authored spaces instead of
+  a repeating pattern — visible 100% of the time, so highest ROI of any
+  phase for continuous screen time.
+
+### Phase 4 — Juice/FX polish — DONE
 **LOE: S.**
 
-- Multi-frame projectiles (shuriken spin, venom glob wobble) instead of
-  single static frames.
-- Hit-spark and dust-puff sprites on impacts/landings (small particle
-  spawner reusing `drawSprite` for tiny 4x4/6x6 frames).
-- Restyle the HUD: bitmap-font text instead of raw `8px monospace`, framed
-  health/meter bars with end-caps, boss nameplate banner art.
-- Payoff: cheap relative to the other phases, disproportionate improvement
-  to "finished game" feel.
+- `SHURIKEN_SPIN` (2-frame highlight alternation) and `VENOM_GLOB_WOBBLE`
+  (3-frame squash/stretch) in sprites.js; `Projectile` (entity.js) now
+  detects a multi-frame sprite list and cycles it on `PROJECTILE.FRAME_HOLD`
+  (data.js), same pattern as Player/Enemy's `animFrame`.
+- New `HIT_SPARK` (2-frame pop) and `DUST_PUFF` (1-frame) sprites; `spawnImpactSparks()` / `spawnDust()` / `spawnDefeatPoof()` in particles.js now
+  attach real frames instead of a flat color, and `drawParticles()` calls
+  `drawSprite()` centered on each particle instead of `fillRect`.
+- Framed health/super bars with end-cap posts and a lit top-edge bevel
+  (hud.js's `drawBar()`, reused by the boss bar in main.js), plus a dark
+  plate with tapered wings behind the boss nameplate instead of bare text
+  on the background.
+- Deferred: a true bitmap font. Replacing every HUD string (names, scores,
+  combo counts, live variable-length text) with hand-authored pixel glyphs
+  is a full subsystem (~40 glyphs at minimum) on its own, disproportionate
+  to this phase's "S" sizing — the framed-bar/banner work already gets
+  most of the "finished game" payoff this phase targeted. Worth scoping
+  as its own phase if pursued.
+- Payoff: attacks, projectiles, and impacts read as live/kinetic instead of
+  static icons, and the HUD stops looking like debug-overlay rectangles.
 
 ### Phase 5 — Double the native pixel budget (proposed, not started)
 **LOE: L (bigger than any phase above — touches gameplay-feel code, not
@@ -207,12 +264,17 @@ every pixel-denominated constant in the game," not a sprite-only change.
 
 ## Sequencing recommendation
 
-Start with Phase 0: lowest risk, no gameplay-code changes, validates the
-target shading/outline look across every existing sprite before committing
-to the more expensive hand-authored silhouette work in Phases 1-2. Phase
-1 vs. investing in a richer procedural part-shape system (curved rects,
-per-part tapering) is the key decision that governs total cost of
-Phases 1-2 — worth revisiting once Phase 0 is in and reviewed.
+Phases 0-4 shipped in the order proposed: Phase 0's shading/outline
+foundation first (lowest risk, validated across every sprite before
+committing to hand-authored silhouette work), then Phase 1 (hero +
+species-accurate animal/serpent rigs), then the remaining med/low-LOE
+phases in ascending order — Phase 4 (juice/FX), Phase 3 (environment art),
+Phase 2 (boss/mid-tier silhouettes) — each verified and committed
+independently before starting the next. Only Phase 5 (native resolution
+doubling) remains, and it's intentionally still just a roadmap proposal:
+its own section spells out why it's a different kind of change (touches
+gameplay-feel constants, not just art) and should be scoped as its own
+isolated effort rather than picked up incidentally.
 
 ## Non-goals
 

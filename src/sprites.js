@@ -363,6 +363,232 @@ function buildNaga({
   return toStrings(grid);
 }
 
+// --- Constrictor builder (22x30) — bulky, armored naga variant (Phase 2) --
+// Distinct from the shared buildNaga() rig: a wider hood, a light-grey
+// armor-plate band across the torso, and a thicker tail, so Constrictor
+// reads as "bulky and armored" rather than just another recolored grunt.
+function buildConstrictorNaga({
+  bodyColor,
+  bodyDark,
+  skin = 's',
+  accent = 'y',
+  legPhase = 0,
+  armPose = 'idle',
+  crouch = 0,
+}) {
+  const W = 22;
+  const H = 30;
+  const grid = blankGrid(W, H);
+  const groupGrid = blankGrid(W, H);
+
+  const headY = 3 + crouch;
+  paintShadedRect(grid, groupGrid, 3, headY + 1, 5, 3, bodyColor);
+  paintShadedRect(grid, groupGrid, 14, headY + 1, 5, 3, bodyColor);
+  clipCorner(grid, groupGrid, 3, headY + 3);
+  clipCorner(grid, groupGrid, 18, headY + 3);
+  paintShadedRect(grid, groupGrid, 7, headY, 7, 4, skin);
+  clipCorner(grid, groupGrid, 7, headY);
+  clipCorner(grid, groupGrid, 13, headY);
+  paintFlatRect(grid, groupGrid, 7, headY, 7, 1, accent);
+
+  const torsoY = headY + 4;
+  paintShadedRect(grid, groupGrid, 5, torsoY, 12, 8, bodyColor);
+  // Armor-plate band (light grey) instead of a plain dark waistline.
+  paintFlatRect(grid, groupGrid, 5, torsoY + 3, 12, 2, 'l');
+  paintShadedRect(grid, groupGrid, 5, torsoY + 6, 12, 2, bodyDark);
+  clipCorner(grid, groupGrid, 5, torsoY);
+  clipCorner(grid, groupGrid, 16, torsoY);
+
+  if (armPose === 'idle' || armPose === 'walk') {
+    const swing = armPose === 'walk' ? (legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0) : 0;
+    paintShadedRect(grid, groupGrid, 2, torsoY + 2 + Math.max(0, swing), 3, 5, bodyColor);
+    paintShadedRect(grid, groupGrid, 17, torsoY + 2 + Math.max(0, -swing), 3, 5, bodyColor);
+  } else if (armPose === 'attack1' || armPose === 'attack2') {
+    paintShadedRect(grid, groupGrid, 2, torsoY + 3, 3, 4, bodyColor);
+    paintShadedRect(grid, groupGrid, 17, torsoY, 5, 3, bodyColor);
+  } else if (armPose === 'attack3') {
+    paintShadedRect(grid, groupGrid, 2, torsoY, 3, 4, bodyColor);
+    paintShadedRect(grid, groupGrid, 17, torsoY - 1, 5, 3, bodyColor);
+  } else if (armPose === 'block') {
+    paintShadedRect(grid, groupGrid, 4, torsoY, 4, 5, bodyColor);
+    paintShadedRect(grid, groupGrid, 14, torsoY, 4, 5, bodyColor);
+  } else if (armPose === 'grab') {
+    paintShadedRect(grid, groupGrid, 2, torsoY + 2, 3, 4, bodyColor);
+    paintShadedRect(grid, groupGrid, 17, torsoY + 1, 5, 3, bodyColor);
+  } else if (armPose === 'cast') {
+    paintShadedRect(grid, groupGrid, 4, torsoY - 1, 3, 5, bodyColor);
+    paintShadedRect(grid, groupGrid, 15, torsoY - 1, 3, 5, bodyColor);
+  }
+
+  // Thick coiled tail — wider segments than the shared naga rig.
+  const lean = legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0;
+  const tailY = torsoY + 8 - crouch;
+  paintShadedRect(grid, groupGrid, 6 + lean, tailY, 10, 4, bodyDark);
+  paintShadedRect(grid, groupGrid, 7 - lean, tailY + 4, 8, 4, bodyDark);
+  paintShadedRect(grid, groupGrid, 8 + lean, tailY + 8, 5, 3, bodyDark);
+  clipCorner(grid, groupGrid, 6 + lean, tailY);
+  clipCorner(grid, groupGrid, 15 + lean, tailY);
+
+  outlineSilhouette(grid, groupGrid);
+
+  paintPixel(grid, 10, headY + 1, 'k');
+  paintPixel(grid, 12, headY + 1, 'k');
+
+  return toStrings(grid);
+}
+
+// --- Mamba Ninja builder (22x30) — a naga in a shinobi mask (Phase 2) -----
+// Mirrors the player's own ninja rather than reading as another grunt: a
+// mask band over the lower face instead of a crest, and a sleeker hood.
+// Torso/arm/tail coordinates match buildNaga()'s exactly — only the head
+// reads differently.
+function buildMambaNaga({
+  bodyColor,
+  bodyDark,
+  skin = 's',
+  accent = 'y',
+  legPhase = 0,
+  armPose = 'idle',
+  crouch = 0,
+}) {
+  const W = 22;
+  const H = 30;
+  const grid = blankGrid(W, H);
+  const groupGrid = blankGrid(W, H);
+
+  const headY = 3 + crouch;
+  paintShadedRect(grid, groupGrid, 5, headY + 1, 3, 2, bodyColor);
+  paintShadedRect(grid, groupGrid, 14, headY + 1, 3, 2, bodyColor);
+  clipCorner(grid, groupGrid, 5, headY + 2);
+  clipCorner(grid, groupGrid, 16, headY + 2);
+  paintShadedRect(grid, groupGrid, 7, headY, 7, 4, skin);
+  clipCorner(grid, groupGrid, 7, headY);
+  clipCorner(grid, groupGrid, 13, headY);
+  // Mask band over the lower face instead of a crest across the forehead.
+  paintFlatRect(grid, groupGrid, 7, headY + 2, 7, 2, accent);
+
+  const torsoY = headY + 4;
+  paintShadedRect(grid, groupGrid, 6, torsoY, 10, 7, bodyColor);
+  paintShadedRect(grid, groupGrid, 6, torsoY + 5, 10, 2, bodyDark);
+  clipCorner(grid, groupGrid, 6, torsoY);
+  clipCorner(grid, groupGrid, 15, torsoY);
+
+  if (armPose === 'idle' || armPose === 'walk') {
+    const swing = armPose === 'walk' ? (legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0) : 0;
+    paintShadedRect(grid, groupGrid, 3, torsoY + 1 + Math.max(0, swing), 2, 5, bodyColor);
+    paintShadedRect(grid, groupGrid, 16, torsoY + 1 + Math.max(0, -swing), 2, 5, bodyColor);
+  } else if (armPose === 'attack1' || armPose === 'attack2') {
+    paintShadedRect(grid, groupGrid, 3, torsoY + 2, 2, 4, bodyColor);
+    paintShadedRect(grid, groupGrid, 16, torsoY - 1, 6, 2, bodyColor);
+  } else if (armPose === 'attack3') {
+    paintShadedRect(grid, groupGrid, 2, torsoY - 1, 3, 3, bodyColor);
+    paintShadedRect(grid, groupGrid, 16, torsoY - 2, 6, 3, bodyColor);
+  } else if (armPose === 'block') {
+    paintShadedRect(grid, groupGrid, 5, torsoY - 1, 3, 4, bodyColor);
+    paintShadedRect(grid, groupGrid, 13, torsoY - 1, 3, 4, bodyColor);
+  } else if (armPose === 'grab') {
+    paintShadedRect(grid, groupGrid, 3, torsoY + 1, 2, 3, bodyColor);
+    paintShadedRect(grid, groupGrid, 16, torsoY, 5, 2, bodyColor);
+  } else if (armPose === 'cast') {
+    paintShadedRect(grid, groupGrid, 5, torsoY - 2, 2, 5, bodyColor);
+    paintShadedRect(grid, groupGrid, 14, torsoY - 2, 2, 5, bodyColor);
+  }
+
+  const lean = legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0;
+  const tailY = torsoY + 7 - crouch;
+  paintShadedRect(grid, groupGrid, 7 + lean, tailY, 8, 4, bodyDark);
+  paintShadedRect(grid, groupGrid, 8 - lean, tailY + 4, 6, 4, bodyDark);
+  paintShadedRect(grid, groupGrid, 9 + lean, tailY + 8, 3, 4, bodyDark);
+  clipCorner(grid, groupGrid, 7 + lean, tailY);
+  clipCorner(grid, groupGrid, 14 + lean, tailY);
+
+  outlineSilhouette(grid, groupGrid);
+
+  paintPixel(grid, 9, headY + 1, 'k');
+  paintPixel(grid, 11, headY + 1, 'k');
+
+  return toStrings(grid);
+}
+
+// --- Fang boss builder (44x60, native resolution — Phase 2) ---------------
+// Previously scaleSprite(buildNaga(...), 2, 2): a pixel-doubled grunt, extra
+// blocky at boss size. This hand-places the same proportions at native
+// boss resolution, plus a spiked hood and clawed hands scaleSprite() could
+// never add. Only implements the armPose values Fang's exports actually
+// use (idle/walk/block/attack3).
+function buildFangBoss({
+  bodyColor,
+  bodyDark,
+  skin = 's',
+  accent = 'y',
+  legPhase = 0,
+  armPose = 'idle',
+  crouch = 0,
+}) {
+  const W = 44;
+  const H = 60;
+  const grid = blankGrid(W, H);
+  const groupGrid = blankGrid(W, H);
+
+  // Detail pixels (hood spikes, claw tips) are stamped after
+  // outlineSilhouette() runs below, same as every other builder's eye
+  // stamps — painting them into `grid` beforehand without a matching
+  // `groupGrid` entry would make outlineSilhouette() treat them as a
+  // filled pixel with no known material and crash looking up its ramp.
+  const details = [];
+
+  const headY = 6 + crouch * 2;
+  paintShadedRect(grid, groupGrid, 8, headY + 2, 8, 6, bodyColor);
+  paintShadedRect(grid, groupGrid, 28, headY + 2, 8, 6, bodyColor);
+  details.push([9, headY], [34, headY]);
+  clipCorner(grid, groupGrid, 8, headY + 7);
+  clipCorner(grid, groupGrid, 35, headY + 7);
+  paintShadedRect(grid, groupGrid, 14, headY, 14, 8, skin);
+  clipCorner(grid, groupGrid, 14, headY);
+  clipCorner(grid, groupGrid, 27, headY);
+  paintFlatRect(grid, groupGrid, 14, headY, 14, 2, accent);
+
+  const torsoY = headY + 8;
+  paintShadedRect(grid, groupGrid, 12, torsoY, 20, 14, bodyColor);
+  paintShadedRect(grid, groupGrid, 12, torsoY + 10, 20, 4, bodyDark);
+  clipCorner(grid, groupGrid, 12, torsoY);
+  clipCorner(grid, groupGrid, 31, torsoY);
+
+  if (armPose === 'idle' || armPose === 'walk') {
+    const swing = armPose === 'walk' ? (legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0) : 0;
+    const ly = torsoY + 2 + Math.max(0, swing) * 2;
+    const ry = torsoY + 2 + Math.max(0, -swing) * 2;
+    paintShadedRect(grid, groupGrid, 6, ly, 4, 10, bodyColor);
+    paintShadedRect(grid, groupGrid, 34, ry, 4, 10, bodyColor);
+    details.push([6, ly + 10], [37, ry + 10]);
+  } else if (armPose === 'attack3') {
+    paintShadedRect(grid, groupGrid, 4, torsoY - 2, 6, 6, bodyColor);
+    paintShadedRect(grid, groupGrid, 32, torsoY - 4, 12, 6, bodyColor);
+    details.push([43, torsoY - 3], [4, torsoY + 3]);
+  } else if (armPose === 'block') {
+    paintShadedRect(grid, groupGrid, 10, torsoY - 2, 6, 8, bodyColor);
+    paintShadedRect(grid, groupGrid, 28, torsoY - 2, 6, 8, bodyColor);
+  }
+
+  const lean = legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0;
+  const tailY = torsoY + 14 - crouch * 2;
+  paintShadedRect(grid, groupGrid, 14 + lean * 2, tailY, 16, 8, bodyDark);
+  paintShadedRect(grid, groupGrid, 16 - lean * 2, tailY + 8, 12, 8, bodyDark);
+  paintShadedRect(grid, groupGrid, 18 + lean * 2, tailY + 16, 6, 6, bodyDark);
+  clipCorner(grid, groupGrid, 14 + lean * 2, tailY);
+  clipCorner(grid, groupGrid, 29 + lean * 2, tailY);
+
+  outlineSilhouette(grid, groupGrid);
+
+  for (const [x, y] of details) paintPixel(grid, x, y, 'k');
+  paintPixel(grid, 20, headY + 2, 'k');
+  paintPixel(grid, 21, headY + 2, 'k');
+  paintPixel(grid, 24, headY + 2, 'k');
+  paintPixel(grid, 25, headY + 2, 'k');
+
+  return toStrings(grid);
+}
+
 // --- Kage (Ninja) — 16x24 -----------------------------------------------
 
 const KAGE_BODY = { bodyColor: 'd', bodyDark: 'k', skin: 's', accent: 'r' };
@@ -477,28 +703,35 @@ export const SIDEWINDER_HURT = buildNaga({ ...SIDEWINDER_BODY, legPhase: 2, armP
 export const SIDEWINDER_KNOCKDOWN = buildNaga({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
 export const SIDEWINDER_GETUP = buildNaga({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
-// --- Constrictor (Snake Army) — 16x24, bulky and armored -------------------
+// --- Constrictor (Snake Army) — 22x30, bulky and armored (Phase 2: unique
+// silhouette via buildConstrictorNaga, not the shared grunt rig) ----------
 
 const CONSTRICTOR_BODY = { bodyColor: 'd', bodyDark: 'G', skin: 'G', accent: 'l' };
 
 export const CONSTRICTOR_IDLE = [
-  buildNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle' }),
-  buildNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+  buildConstrictorNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle' }),
+  buildConstrictorNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
 ];
 
 export const CONSTRICTOR_WALK = [
-  buildNaga({ ...CONSTRICTOR_BODY, legPhase: 1, armPose: 'walk' }),
-  buildNaga({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'walk' }),
-  buildNaga({ ...CONSTRICTOR_BODY, legPhase: 3, armPose: 'walk' }),
-  buildNaga({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'walk' }),
+  buildConstrictorNaga({ ...CONSTRICTOR_BODY, legPhase: 1, armPose: 'walk' }),
+  buildConstrictorNaga({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'walk' }),
+  buildConstrictorNaga({ ...CONSTRICTOR_BODY, legPhase: 3, armPose: 'walk' }),
+  buildConstrictorNaga({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'walk' }),
 ];
 
-export const CONSTRICTOR_WINDUP = buildNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'grab' });
-export const CONSTRICTOR_ATTACK = buildNaga({ ...CONSTRICTOR_BODY, legPhase: 1, armPose: 'attack1' });
-export const CONSTRICTOR_SQUEEZE = buildNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'grab' });
-export const CONSTRICTOR_HURT = buildNaga({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
-export const CONSTRICTOR_KNOCKDOWN = buildNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
-export const CONSTRICTOR_GETUP = buildNaga({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+export const CONSTRICTOR_WINDUP = buildConstrictorNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'grab' });
+// Anticipation -> strike -> recoil (Phase 2), synced to the attack's actual
+// hitbox-active window by enemy.js's doAttack() rather than a static pose.
+export const CONSTRICTOR_ATTACK = [
+  buildConstrictorNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'grab' }),
+  buildConstrictorNaga({ ...CONSTRICTOR_BODY, legPhase: 1, armPose: 'attack1' }),
+  buildConstrictorNaga({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'block' }),
+];
+export const CONSTRICTOR_SQUEEZE = buildConstrictorNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'grab' });
+export const CONSTRICTOR_HURT = buildConstrictorNaga({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const CONSTRICTOR_KNOCKDOWN = buildConstrictorNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const CONSTRICTOR_GETUP = buildConstrictorNaga({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
 // --- Spitting Cobra (Snake Army) — 16x24, hooded ---------------------------
 
@@ -522,28 +755,34 @@ export const COBRA_HURT = buildNaga({ ...COBRA_BODY, legPhase: 2, armPose: 'bloc
 export const COBRA_KNOCKDOWN = buildNaga({ ...COBRA_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
 export const COBRA_GETUP = buildNaga({ ...COBRA_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
-// --- Mamba Ninja (Snake Army) — 16x24, mirrors the player's ninja ----------
+// --- Mamba Ninja (Snake Army) — 22x30, mirrors the player's ninja (Phase 2:
+// unique silhouette via buildMambaNaga — a naga in a shinobi mask) --------
 
 const MAMBA_BODY = { bodyColor: 'k', bodyDark: 'p', skin: 'G', accent: 'c' };
 
 export const MAMBA_IDLE = [
-  buildNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'idle' }),
-  buildNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+  buildMambaNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'idle' }),
+  buildMambaNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
 ];
 
 export const MAMBA_WALK = [
-  buildNaga({ ...MAMBA_BODY, legPhase: 1, armPose: 'walk' }),
-  buildNaga({ ...MAMBA_BODY, legPhase: 2, armPose: 'walk' }),
-  buildNaga({ ...MAMBA_BODY, legPhase: 3, armPose: 'walk' }),
-  buildNaga({ ...MAMBA_BODY, legPhase: 2, armPose: 'walk' }),
+  buildMambaNaga({ ...MAMBA_BODY, legPhase: 1, armPose: 'walk' }),
+  buildMambaNaga({ ...MAMBA_BODY, legPhase: 2, armPose: 'walk' }),
+  buildMambaNaga({ ...MAMBA_BODY, legPhase: 3, armPose: 'walk' }),
+  buildMambaNaga({ ...MAMBA_BODY, legPhase: 2, armPose: 'walk' }),
 ];
 
-export const MAMBA_WINDUP = buildNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'block' });
-export const MAMBA_ATTACK = buildNaga({ ...MAMBA_BODY, legPhase: 1, armPose: 'attack1' });
-export const MAMBA_BLOCK = buildNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'block', crouch: 1 });
-export const MAMBA_HURT = buildNaga({ ...MAMBA_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
-export const MAMBA_KNOCKDOWN = buildNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
-export const MAMBA_GETUP = buildNaga({ ...MAMBA_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+export const MAMBA_WINDUP = buildMambaNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'block' });
+// Anticipation -> strike -> recoil (Phase 2), same pattern as Constrictor.
+export const MAMBA_ATTACK = [
+  buildMambaNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'block' }),
+  buildMambaNaga({ ...MAMBA_BODY, legPhase: 1, armPose: 'attack1' }),
+  buildMambaNaga({ ...MAMBA_BODY, legPhase: 2, armPose: 'idle' }),
+];
+export const MAMBA_BLOCK = buildMambaNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'block', crouch: 1 });
+export const MAMBA_HURT = buildMambaNaga({ ...MAMBA_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const MAMBA_KNOCKDOWN = buildMambaNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const MAMBA_GETUP = buildMambaNaga({ ...MAMBA_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
 // --- Projectiles — 8x8 (§1.4, Commit 16) -----------------------------------
 
@@ -567,6 +806,81 @@ export const VENOM_GLOB = [
   '.kgGGgk.',
   '..kggk..',
   '........',
+];
+
+// 2-frame glint alternation — cheap "spin" readable at 3x scale without a
+// true rotation (a 4-point shuriken looks near-identical at 90-degree
+// rotation increments anyway; what sells the spin is the highlight moving).
+export const SHURIKEN_SPIN = [
+  SHURIKEN,
+  [
+    '........',
+    '...kk...',
+    '..kllk..',
+    '.kwwwwk.',
+    'kwlwwlwk',
+    '.kwwwwk.',
+    '..kllk..',
+    '...kk...',
+  ],
+];
+
+// 3-frame squash/stretch wobble (§4 Juice/FX polish) so the venom glob
+// reads as a wet, unstable blob instead of a static icon in flight.
+export const VENOM_GLOB_WOBBLE = [
+  VENOM_GLOB,
+  [
+    '........',
+    '.kgggk..',
+    'kgGGGgk.',
+    'kgGyyGgk',
+    'kgGyyGgk',
+    'kgGGGgk.',
+    '.kgggk..',
+    '........',
+  ],
+  [
+    '...kk...',
+    '..kggk..',
+    '..kGGk..',
+    '.kGyyGk.',
+    '.kGyyGk.',
+    '..kGGk..',
+    '..kggk..',
+    '...kk...',
+  ],
+];
+
+// --- Particle sprites — 6x6 (§4 Juice/FX polish) ---------------------------
+// Small drawSprite-based frames for impact/landing FX, replacing plain
+// colored rects for the two effects players see most often.
+
+export const HIT_SPARK = [
+  [
+    '..kk..',
+    '.kyyk.',
+    'kywwyk',
+    'kywwyk',
+    '.kyyk.',
+    '..kk..',
+  ],
+  [
+    '......',
+    '..kk..',
+    '.kwwk.',
+    '.kwwk.',
+    '..kk..',
+    '......',
+  ],
+];
+
+export const DUST_PUFF = [
+  '......',
+  '.llll.',
+  'l....l',
+  'l....l',
+  '.llll.',
+  '......',
 ];
 
 // --- Stage 1: Moonlit Rooftops tiles — 16x16 (§3 Commit 22) ----------------
@@ -647,6 +961,87 @@ export const FLOOR_TILE = [
   'llllllllllllllll',
 ];
 
+// Damaged variant (§4 Environment art pass) — scattered into the floor
+// layer occasionally so the fight surface stops reading as a flawless
+// repeat.
+export const FLOOR_TILE_CRACKED = [
+  'llllllllllllllll',
+  'l..............l',
+  'l.dddddddddddd.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d...k......d.l',
+  'l.d....k.....d.l',
+  'l.d.....k....d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l..............l',
+  'llllllllllllllll',
+];
+
+// Rooftop skyline detail props (§4): scattered into the mid layer instead
+// of a uniform ROOFTOP_TILE repeat in both directions.
+export const ROOFTOP_CHIMNEY_TILE = [
+  '................',
+  '.....nnnn.......',
+  '.....nNNn.......',
+  '.....nNNn.......',
+  'kkkkknnnnkkkkkkk',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+];
+
+export const ROOFTOP_ANTENNA_TILE = [
+  '.......k........',
+  '.......k........',
+  '.......k........',
+  '.......k........',
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+];
+
+export const ROOFTOP_LAUNDRY_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dddkkkkkkkkkkddd',
+  'dldlwwdldlwwdldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+];
+
 // --- Stage 2: Bamboo Forest tiles — 16x16 (§3 Commit 28) -------------------
 // Dusk sky, layered bamboo silhouettes, a dirt-and-grass floor.
 
@@ -707,6 +1102,48 @@ export const FOREST_FLOOR_TILE = [
   'GGGGGGGGGGGGGGGG',
 ];
 
+// Moss-patch variant (§4) scattered into the floor layer for the same
+// reason as Stage 1's FLOOR_TILE_CRACKED.
+export const FOREST_FLOOR_MOSS_TILE = [
+  'GGGGGGGGGGGGGGGG',
+  'G..............G',
+  'G.n....n.......G',
+  'G..............G',
+  'G......n......nG',
+  'G..............G',
+  'Gn.............G',
+  'G..ggg.........G',
+  'G..ggg.........G',
+  'G.....n........G',
+  'G..............G',
+  'G..n.......n...G',
+  'G..............G',
+  'G..............G',
+  'G..............G',
+  'GGGGGGGGGGGGGGGG',
+];
+
+// Hanging paper lantern (§4) scattered into the mid layer between bamboo
+// stalks instead of a uniform BAMBOO_STALK_TILE repeat.
+export const BAMBOO_LANTERN_TILE = [
+  '......kk..oo....',
+  '......GG.oyyo...',
+  '......GG.oyyo...',
+  '......gg..oo....',
+  'kk....gg........',
+  'GG....gg....kk..',
+  'GG....gg....GG..',
+  'gg....gg....GG..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+];
+
 // --- Stage 3: Serpent Temple tiles — 16x16 (§3 Commit 28) ------------------
 // Torch-lit stone interior, orange/black palette, pillared background.
 
@@ -748,11 +1185,73 @@ export const TEMPLE_PILLAR_TILE = [
   '.....dddd.......',
 ];
 
+// Carved-relief variant (§4) alternated in so the pillar row doesn't read
+// as one column stamped over and over.
+export const TEMPLE_PILLAR_CARVED_TILE = [
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dldd.......',
+  '.....ddld.......',
+  '.....dddd.......',
+  '.....dldd.......',
+  '.....ddld.......',
+  '.....dddd.......',
+  '.....dldd.......',
+  '.....ddld.......',
+  '.....dddd.......',
+  '.....dldd.......',
+  '.....ddld.......',
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+];
+
+// Large lit torch (§4) scattered into the far wall layer for variety
+// alongside the small paired torch marks TEMPLE_WALL_TILE already has.
+export const TEMPLE_TORCH_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'd......yy......d',
+  'd.....oyyo.....d',
+  'd.oo..oooo..oo.d',
+  'd.oo...kk...oo.d',
+  'd......kk......d',
+  'dddddddddddddddd',
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'd..............d',
+  'd..............d',
+  'd..............d',
+  'd..............d',
+  'dddddddddddddddd',
+  'kkkkkkkkkkkkkkkk',
+];
+
 export const TEMPLE_FLOOR_TILE = [
   'kkkkkkkkkkkkkkkk',
   'k.d..d..d..d..dk',
   'kdd.dd.dd.dd.ddk',
   'k.d..d..d..d..dk',
+  'kkkkkkkkkkkkkkkk',
+  'k.d..d..d..d..dk',
+  'kdd.dd.dd.dd.ddk',
+  'k.d..d..d..d..dk',
+  'kkkkkkkkkkkkkkkk',
+  'k.d..d..d..d..dk',
+  'kdd.dd.dd.dd.ddk',
+  'k.d..d..d..d..dk',
+  'kkkkkkkkkkkkkkkk',
+  'k.d..d..d..d..dk',
+  'kdd.dd.dd.dd.ddk',
+  'k.d..d..d..d..dk',
+];
+
+// Cracked-flagstone variant (§4).
+export const TEMPLE_FLOOR_CRACKED_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'k.d..d..d..d..dk',
+  'kdd.ddkdd.dd.ddk',
+  'k.d..dk.d..d..dk',
   'kkkkkkkkkkkkkkkk',
   'k.d..d..d..d..dk',
   'kdd.dd.dd.dd.ddk',
@@ -808,6 +1307,27 @@ export const FORTRESS_WALL_TILE = [
   'kkkkkkkkkkkkkkkk',
 ];
 
+// Hanging spiked chain (§4) scattered into the mid wall layer for menace
+// and variety against the plain brick repeat.
+export const FORTRESS_SPIKE_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'd.rr..kk...rr..d',
+  'd.rr...r...rr..d',
+  'dddddddddddddddd',
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'd..rr.......rr.d',
+  'd..rr.......rr.d',
+  'dddddddddddddddd',
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'd.rr.......rr..d',
+  'd.rr.......rr..d',
+  'dddddddddddddddd',
+  'kkkkkkkkkkkkkkkk',
+];
+
 export const FORTRESS_FLOOR_TILE = [
   'kkkkkkkkkkkkkkkk',
   'k.d..........d.k',
@@ -827,26 +1347,57 @@ export const FORTRESS_FLOOR_TILE = [
   'kkkkkkkkkkkkkkkk',
 ];
 
-// --- Fang (Stage 1 boss, Constrictor variant) — 32x48 (§3 Commit 24) -------
+// Brighter pulsing-rune variant (§4) scattered into the floor layer.
+export const FORTRESS_FLOOR_GLOW_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'k.d..........d.k',
+  'k.d..oyyyyo..d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..oyyyyo..d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k..............k',
+  'kkkkkkkkkkkkkkkk',
+];
+
+// --- Fang (Stage 1 boss, Constrictor variant) — 44x60, native resolution
+// (Phase 2: buildFangBoss(), not scaleSprite(buildNaga(...), 2, 2)) --------
 
 const FANG_BODY = { bodyColor: 'd', bodyDark: 'G', skin: 'G', accent: 'r' };
 
 export const FANG_IDLE = [
-  scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 0, armPose: 'idle' }), 2, 2),
-  scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }), 2, 2),
+  buildFangBoss({ ...FANG_BODY, legPhase: 0, armPose: 'idle' }),
+  buildFangBoss({ ...FANG_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
 ];
 export const FANG_WALK = [
-  scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 1, armPose: 'walk' }), 2, 2),
-  scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 2, armPose: 'walk' }), 2, 2),
-  scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 3, armPose: 'walk' }), 2, 2),
-  scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 2, armPose: 'walk' }), 2, 2),
+  buildFangBoss({ ...FANG_BODY, legPhase: 1, armPose: 'walk' }),
+  buildFangBoss({ ...FANG_BODY, legPhase: 2, armPose: 'walk' }),
+  buildFangBoss({ ...FANG_BODY, legPhase: 3, armPose: 'walk' }),
+  buildFangBoss({ ...FANG_BODY, legPhase: 2, armPose: 'walk' }),
 ];
-export const FANG_TELEGRAPH = scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 0, armPose: 'block' }), 2, 2);
-export const FANG_CHARGE = scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 1, armPose: 'attack3' }), 2, 2);
-export const FANG_GROUNDPOUND = scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 0, armPose: 'attack3', crouch: 2 }), 2, 2);
-export const FANG_HURT = scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 2, armPose: 'block', crouch: 1 }), 2, 2);
-export const FANG_KNOCKDOWN = scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 0, armPose: 'idle', crouch: 3 }), 2, 2);
-export const FANG_GETUP = scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 2, armPose: 'idle', crouch: 2 }), 2, 2);
+export const FANG_TELEGRAPH = buildFangBoss({ ...FANG_BODY, legPhase: 0, armPose: 'block' });
+// Anticipation/impact in-between frames (Phase 2): each attack now has a
+// visible lunge/slam pose followed by a distinct trailing pose, driven by
+// enemy.js's doCharge()/doGroundpound() switching animFrame on aiTimer
+// instead of holding one static pose for the whole move.
+export const FANG_CHARGE = [
+  buildFangBoss({ ...FANG_BODY, legPhase: 1, armPose: 'attack3' }),
+  buildFangBoss({ ...FANG_BODY, legPhase: 3, armPose: 'block' }),
+];
+export const FANG_GROUNDPOUND = [
+  buildFangBoss({ ...FANG_BODY, legPhase: 0, armPose: 'attack3', crouch: 2 }),
+  buildFangBoss({ ...FANG_BODY, legPhase: 2, armPose: 'idle', crouch: 1 }),
+];
+export const FANG_HURT = buildFangBoss({ ...FANG_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const FANG_KNOCKDOWN = buildFangBoss({ ...FANG_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const FANG_GETUP = buildFangBoss({ ...FANG_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
 // --- Twin Vipers (Stage 2 boss) — 16x24, regular-enemy scale (§3 Commit 29)-
 // Deliberately NOT scaled up like the other bosses: the fight is two of
