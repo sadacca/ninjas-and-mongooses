@@ -1,9 +1,10 @@
 # Graphics Enhancement Plan — 8-bit/16-bit Visual Target
 
-Status: Phases 0-4 done. Phase 5 (WORLD_SCALE migration) Steps 1-6 done —
-the game runs correctly at any WORLD_SCALE, verified at 2x, but shipped at
-1x pending Step 7's art pass (a resolution change and an art-detail pass
-are separate decisions). Tracks the work to take the game's sprite and
+Status: Phases 0-4 done. Phase 5 (WORLD_SCALE migration) Steps 1-6 done and
+**shipped at `WORLD_SCALE = 3`** (768x672, verified via full regression:
+F1 hitbox overlay through combat, HUD, all screens — FPS holds at the 60fps
+cap). Step 7 (hand-refining sprite/tile art to use the tripled pixel budget)
+is now in progress. Tracks the work to take the game's sprite and
 tile art from its current placeholder/procedural look to something evocative
 of era-authentic 8-bit (NES) or 16-bit (SNES) console art. Nothing in this
 doc changes gameplay code or feel-tuning — it's scoped to `gfx.js`,
@@ -428,21 +429,28 @@ reverified — players spawn correctly separated at `WORLD_SCALE=2` after
 the fix, and the whole regression re-confirmed unchanged at
 `WORLD_SCALE=1`.
 
-**Left at `WORLD_SCALE=1`** rather than shipping the 2x bump: the
-migration (Steps 1-5) is genuinely done and proven working end-to-end
-at `WORLD_SCALE=2`, but actually shipping a resolution change is a
-visible, user-facing decision distinct from building the plumbing for
-one — and at `WORLD_SCALE=2` today the game is only "correctly
-proportioned and slightly crisper," not yet visibly more detailed,
-since no art has been redrawn to use the extra budget (that's Step 7).
-Flipping the constant to 2 (and, if wanted, starting Step 7's art pass)
-is a one-line change away whenever that's the call.
+**Shipped at `WORLD_SCALE=3`.** Before committing to a value, measured
+`WORLD_SCALE=3` empirically rather than assuming it'd be fine: load time
+210ms→315ms, render FPS 60.4→59.4 (both still pinned to the 60fps cap)
+during active combat with particles/hitstop, measured via real
+`requestAnimationFrame` sampling over a 2s window, not the in-canvas debug
+counter. Also found that `SCREEN.W` at 3x is exactly 768px, which is
+`style.css`'s `#game` display cap (`min(768px, 96vw, calc(96vh * 8/7))`) —
+so on a typical desktop viewport the canvas now renders at true 1:1 pixel
+density with zero browser-side scaling, on top of being resolution-agnostic
+already (the 256:224 ratio reduces to 8:7 and holds at any `WORLD_SCALE`).
+With performance headroom confirmed and no structural reason to stop at 2x,
+flipped `WORLD_SCALE` to `3` in data.js and reran the full regression
+(canvas backing store 768x672, F1 hitbox overlay through real combat, all
+screens) — correct throughout, confirmed via screenshot, FPS holding at 61.
 
-**Step 7 (future, beyond migration).** Incrementally hand-refine
-individual sprites/tiles to use the new pixel budget for real detail,
-the same kind of pass Phase 2 did for Fang — applicable to the whole
-roster once Step 6 is live, but as ongoing follow-up polish, not a
-blocking part of the migration itself.
+**Step 7 (in progress).** Incrementally hand-refine individual
+sprites/tiles to use the new pixel budget for real detail, the same kind
+of pass Phase 2 did for Fang — the mechanical Step 5 scaling makes
+builders proportionally correct at 3x but not yet more detailed (fixed-size
+elements like `clipCorner` notches and `paintPixel` eye/claw dots stay
+literally 1px regardless of `WORLD_SCALE`, by design — see Step 5 above).
+This step is where that changes, roster sprite by sprite.
 
 ## Sequencing recommendation
 
