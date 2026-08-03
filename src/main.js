@@ -4,7 +4,7 @@
 
 import { tickInput, pollGamepads, getActionState, justPressed, hasRealInputThisFrame } from './input.js';
 import { depthSort, Projectile, Breakable, Pickup } from './entity.js';
-import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL, SPAWN, SUPER, PICKUP, HUD, SCORE } from './data.js';
+import { SCREEN, LOGIC_STEP, MAX_FRAME_TIME, FLOOR, GRAB, FEEL, SPAWN, SUPER, PICKUP, HUD, SCORE, ENEMY_AI } from './data.js';
 import { Player } from './player.js';
 import { Enemy, createEnemy, updateAggressionGovernor } from './enemy.js';
 import { drawSprite, drawSpriteSilhouette } from './gfx.js';
@@ -34,7 +34,7 @@ window.addEventListener('pointerdown', () => audio.init(), { once: true });
 // Reach used to project an attacker's hitbox — Players keep it on
 // stats.reach, Enemies keep it directly on the instance.
 function getReach(entity) {
-  return entity.reach ?? entity.stats?.reach ?? 16;
+  return entity.reach ?? entity.stats?.reach ?? ENEMY_AI.REACH;
 }
 
 const canvas = document.getElementById('game');

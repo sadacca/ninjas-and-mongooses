@@ -31,9 +31,26 @@
 //    clearly warranted by the evidence gathered above, so none were made —
 //    forcing a number to move without a concrete reason would be as likely
 //    to hurt balance as help it.
+
+// Single source of truth for the game's world-space resolution (§4 Phase 5
+// migration plan). 1 = today's 256x224, unchanged. Every spatial constant
+// in this file should eventually derive from this rather than being an
+// independent literal, so a future resolution change is "change this one
+// number" instead of a multi-file manual pass — see the plan doc for the
+// step-by-step migration this is Step 1 of. Sprite-canvas dimensions in
+// sprites.js are a separate, not-yet-migrated concern (Step 5).
+export const WORLD_SCALE = 1;
+
+// Marks a raw pixel or px/frame quantity as scaling with WORLD_SCALE (§4
+// Phase 5 Step 2). Deliberately NOT applied to frame counts, HP, damage,
+// probabilities, or ratios/multipliers (e.g. CAMERA's *_LAYER_SPEED,
+// KNOCKBACK.NORMAL_FRICTION) — those are resolution-independent and must
+// stay as authored.
+const px = (n) => n * WORLD_SCALE;
+
 export const SCREEN = {
-  W: 256,
-  H: 224,
+  W: 256 * WORLD_SCALE,
+  H: 224 * WORLD_SCALE,
   SCALE: 3,
 };
 
@@ -42,9 +59,9 @@ export const LOGIC_STEP = 1 / LOGIC_HZ;
 export const MAX_FRAME_TIME = 0.25; // clamp huge pauses (tab switch, debugger)
 
 export const FLOOR = {
-  TOP: 120,   // screen Y of the front edge of the walkable floor
-  Z_MIN: 0,   // front of floor
-  Z_MAX: 48,  // back of floor
+  TOP: px(120),   // screen Y of the front edge of the walkable floor
+  Z_MIN: px(0),   // front of floor
+  Z_MAX: px(48),  // back of floor
 };
 
 // Camera and parallax (§3 Commit 21).
@@ -56,7 +73,7 @@ export const CAMERA = {
 };
 
 export const PHYSICS = {
-  GRAVITY: 0.25, // px/frame^2, applied to vy while airborne
+  GRAVITY: px(0.25), // px/frame^2, applied to vy while airborne
 };
 
 export const INPUT = {
@@ -97,8 +114,8 @@ export const SPECIAL_MOVES = {
 export const SPECIAL = {
   DURATION_FRAMES: 24,
   INVINCIBLE_FRAMES: 8, // frames 1-8 are invincible
-  PROJECTILE_SPEED: 4,
-  PROJECTILE_SPREAD_Z: 8, // px between each of the 3 shuriken
+  PROJECTILE_SPEED: px(4),
+  PROJECTILE_SPREAD_Z: px(8), // px between each of the 3 shuriken
   PROJECTILE_LIFE_FRAMES: 90,
 };
 
@@ -115,8 +132,8 @@ export const SUPER = {
 
 // Grab and throw (§3 Commit 12).
 export const GRAB = {
-  RANGE: 18,               // px, how close a walking player must be to grab
-  HOLD_DISTANCE: 12,       // px in front of the grabber the target is held
+  RANGE: px(18),               // px, how close a walking player must be to grab
+  HOLD_DISTANCE: px(12),       // px in front of the grabber the target is held
   KNEE_DAMAGE: 5,
   KNEE_MAX_HITS: 3,
   KNEE_COOLDOWN_FRAMES: 15,
@@ -128,11 +145,11 @@ export const GRAB = {
 
 // Hit reactions (§2 Commit 10): knockback impulses and hitstun timing.
 export const KNOCKBACK = {
-  NORMAL_SPEED: 3,          // px/frame, initial push on a non-finisher hit
+  NORMAL_SPEED: px(3),          // px/frame, initial push on a non-finisher hit
   NORMAL_FRICTION: 0.8,     // knockback vx/vz multiplied by this each frame
   HURT_FRAMES: 12,          // light hitstun duration on a non-finisher hit
-  FINISHER_PUSH_SPEED: 3.5, // px/frame, horizontal push on a finisher knockdown
-  FINISHER_KNOCKUP_HEIGHT: 22, // px, arc peak height on a finisher knockdown
+  FINISHER_PUSH_SPEED: px(3.5), // px/frame, horizontal push on a finisher knockdown
+  FINISHER_KNOCKUP_HEIGHT: px(22), // px, arc peak height on a finisher knockdown
 };
 
 // --- Playable characters (§1.2) -------------------------------------------
@@ -143,12 +160,12 @@ export const CHARACTERS = {
     name: 'Kage',
     subtitle: 'Ninja',
     health: 100,
-    walkSpeed: 1.4,       // px/frame
+    walkSpeed: px(1.4),       // px/frame
     comboDamage: [6, 6, 12],
     comboSpeed: 'medium',
-    reach: 22,             // px
-    jumpHeight: 34,        // px
-    grabThrow: { dir: 'backward', distance: 40 },
+    reach: px(22),             // px
+    jumpHeight: px(34),        // px
+    grabThrow: { dir: 'backward', distance: px(40) },
     special: {
       name: 'Shuriken Spread',
       hpCost: 10,
@@ -166,16 +183,16 @@ export const CHARACTERS = {
     name: 'Rikki',
     subtitle: 'Mongoose',
     health: 85,
-    walkSpeed: 2.1,
+    walkSpeed: px(2.1),
     comboDamage: [5, 5, 16],
     comboSpeed: 'fast',
-    reach: 14,
-    jumpHeight: 42,
-    grabThrow: { dir: 'forward', distance: 55 },
+    reach: px(14),
+    jumpHeight: px(42),
+    grabThrow: { dir: 'forward', distance: px(55) },
     special: {
       name: 'Spin-Dash',
       hpCost: 10,
-      travelDistance: 60,
+      travelDistance: px(60),
       damage: 20,
       hitsAllInPath: true,
     },
@@ -194,7 +211,7 @@ export const ENEMIES = {
     id: 'viperGrunt',
     name: 'Viper Grunt',
     hp: 20,
-    speed: 1.0,
+    speed: px(1.0),
     comboHits: 2,
     damagePerHit: 4,
     points: 100,
@@ -203,16 +220,16 @@ export const ENEMIES = {
     id: 'sidewinder',
     name: 'Sidewinder',
     hp: 14,
-    speed: 2.4,
+    speed: px(2.4),
     damagePerHit: 6,
-    retreatDistance: 40, // px, after landing a hit
+    retreatDistance: px(40), // px, after landing a hit
     points: 150,
   },
   constrictor: {
     id: 'constrictor',
     name: 'Constrictor',
     hp: 55,
-    speed: 0.7,
+    speed: px(0.7),
     armorThreshold: 12, // ignores flinch below this damage
     squeezeDamagePerSec: 3,
     points: 300,
@@ -221,10 +238,10 @@ export const ENEMIES = {
     id: 'spittingCobra',
     name: 'Spitting Cobra',
     hp: 18,
-    speed: 1.2,
+    speed: px(1.2),
     spitDamage: 6,
-    minDistance: 60,
-    maxDistance: 90,
+    minDistance: px(60),
+    maxDistance: px(90),
     spitIntervalFrames: 90,
     points: 250,
   },
@@ -232,7 +249,7 @@ export const ENEMIES = {
     id: 'mambaNinja',
     name: 'Mamba Ninja',
     hp: 35,
-    speed: 1.9,
+    speed: px(1.9),
     blockChance: 0.33,
     teleportAfterHits: 3,
     comboHits: 2,
@@ -247,7 +264,7 @@ export const BOSSES = {
     id: 'fang',
     name: 'Fang',
     hp: 180,
-    speed: 0.9,
+    speed: px(0.9),
     damagePerHit: 8, // fallback contact damage; charge/pound have their own below
     points: 2000,
     chargeDamage: 18,
@@ -268,7 +285,7 @@ export const BOSSES = {
     id: 'twinVipers',
     name: 'Twin Vipers',
     hp: 110, // each, independently
-    speed: 1.3,
+    speed: px(1.3),
     damagePerHit: 6,
     comboHits: 2,
     points: 2500,
@@ -280,9 +297,9 @@ export const BOSSES = {
     id: 'nagaPriestess',
     name: 'Naga Priestess',
     hp: 220,
-    speed: 0.8,
+    speed: px(0.8),
     boltDamage: 10,
-    boltSpeed: 3,
+    boltSpeed: px(3),
     boltIntervalFrames: 100,
     summonThresholds: [0.75, 0.5, 0.25],
     summonCount: 2,
@@ -298,7 +315,7 @@ export const BOSSES = {
     id: 'generalOuroboros',
     name: 'General Ouroboros',
     hp: 300,
-    speed: 0.8,
+    speed: px(0.8),
     damagePerHit: 10,
     points: 5000,
     phase2HpFraction: 0.5,
@@ -324,8 +341,8 @@ export const FEEL = {
   HITSTOP_FINISHER_FRAMES: 8,
   HITSTOP_SUPER_FRAMES: 12,
 
-  SHAKE_FINISHER: { px: 3, frames: 5 },
-  SHAKE_SUPER: { px: 6, frames: 10 },
+  SHAKE_FINISHER: { px: px(3), frames: 5 }, // the `px` key is this shake's magnitude, unrelated to the px() scale helper
+  SHAKE_SUPER: { px: px(6), frames: 10 },
 
   HIT_FLASH_FRAMES: 2,
 
@@ -347,42 +364,42 @@ export const FEEL = {
 // attack -> recover, shared by every enemy type. Per-type numbers (hp,
 // speed, damage) live on ENEMIES above.
 export const ENEMY_AI = {
-  ATTACK_RANGE_X: 20, // px, x-distance at which an enemy stops approaching
-  ATTACK_RANGE_Z: 10, // z-distance tolerance for the same check
+  ATTACK_RANGE_X: px(20), // px, x-distance at which an enemy stops approaching
+  ATTACK_RANGE_Z: px(10), // z-distance tolerance for the same check
   WINDUP_FRAMES: FEEL.ENEMY_TELEGRAPH_MIN_FRAMES, // 12: visible pose change before the hit
   ATTACK_ACTIVE_START_FRAME: 2,
   ATTACK_ACTIVE_END_FRAME: 5,
   ATTACK_GAP_FRAMES: 8,  // gap between hits within a multi-hit combo
   RECOVER_FRAMES: 30,
-  REACH: 16,
+  REACH: px(16),
 
   // Aggression governor / spawn manager (§1.3, §3 Commit 14). Enemies denied
   // an attack slot hold at a per-slot offset instead of stacking on the
   // player. Slot count matches SPAWN.MAX_ACTIVE.
-  CIRCLE_Z_OFFSETS: [-10, 10, -18, 18],
-  CIRCLE_X_PADDING: 10, // extra hold-distance per slot index beyond the first
+  CIRCLE_Z_OFFSETS: [-10, 10, -18, 18].map(px),
+  CIRCLE_X_PADDING: px(10), // extra hold-distance per slot index beyond the first
 };
 
 // Sidewinder: strafe-and-dash pattern (§3 Commit 15).
 export const SIDEWINDER_AI = {
-  STRAFE_RADIUS: 40,        // px, x-distance kept while circling before dashing in
+  STRAFE_RADIUS: px(40),        // px, x-distance kept while circling before dashing in
   STRAFE_SPEED_MULT: 1,     // circling uses the base speed
   DASH_SPEED_MULT: 3,       // speed while closing in for the strike
-  DASH_TRIGGER_RANGE: 55,   // px, starts the dash-in once this close while strafing
-  RETREAT_DISTANCE: 40,     // px, matches ENEMIES.sidewinder.retreatDistance
+  DASH_TRIGGER_RANGE: px(55),   // px, starts the dash-in once this close while strafing
+  RETREAT_DISTANCE: px(40),     // px, matches ENEMIES.sidewinder.retreatDistance
   RETREAT_SPEED_MULT: 2,
 };
 
 // Constrictor: armored grab-and-squeeze (§3 Commit 15).
 export const CONSTRICTOR_AI = {
-  GRAB_RANGE_X: 16,
+  GRAB_RANGE_X: px(16),
   SQUEEZE_DAMAGE_INTERVAL_FRAMES: 60, // one damage tick per second
   SQUEEZE_ESCAPE_MASHES: 8,           // attack presses needed to break free
 };
 
 // Spitting Cobra: keeps range, spits venom (§3 Commit 16).
 export const COBRA_AI = {
-  PROJECTILE_SPEED: 2,
+  PROJECTILE_SPEED: px(2),
   Z_ALIGN_SPEED_MULT: 0.5,
   WINDUP_FRAMES: 10,
   RECOVER_FRAMES: 20,
@@ -405,7 +422,7 @@ export const PICKUP = {
 
 // Mamba Ninja: blocks, teleports after being hit enough times (§3 Commit 17).
 export const MAMBA_AI = {
-  TELEPORT_DISTANCE: 16, // px behind the target it reappears at
+  TELEPORT_DISTANCE: px(16), // px behind the target it reappears at
 };
 
 // HUD (§3 Commit 25). Lives/continues are fully wired into a game-over flow
