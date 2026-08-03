@@ -722,6 +722,87 @@ export const FLOOR_TILE = [
   'llllllllllllllll',
 ];
 
+// Damaged variant (§4 Environment art pass) — scattered into the floor
+// layer occasionally so the fight surface stops reading as a flawless
+// repeat.
+export const FLOOR_TILE_CRACKED = [
+  'llllllllllllllll',
+  'l..............l',
+  'l.dddddddddddd.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d...k......d.l',
+  'l.d....k.....d.l',
+  'l.d.....k....d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l.d..........d.l',
+  'l..............l',
+  'llllllllllllllll',
+];
+
+// Rooftop skyline detail props (§4): scattered into the mid layer instead
+// of a uniform ROOFTOP_TILE repeat in both directions.
+export const ROOFTOP_CHIMNEY_TILE = [
+  '................',
+  '.....nnnn.......',
+  '.....nNNn.......',
+  '.....nNNn.......',
+  'kkkkknnnnkkkkkkk',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+];
+
+export const ROOFTOP_ANTENNA_TILE = [
+  '.......k........',
+  '.......k........',
+  '.......k........',
+  '.......k........',
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+];
+
+export const ROOFTOP_LAUNDRY_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dddkkkkkkkkkkddd',
+  'dldlwwdldlwwdldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+  'dddddddddddddddd',
+  'dldldldldldldldl',
+];
+
 // --- Stage 2: Bamboo Forest tiles — 16x16 (§3 Commit 28) -------------------
 // Dusk sky, layered bamboo silhouettes, a dirt-and-grass floor.
 
@@ -782,6 +863,48 @@ export const FOREST_FLOOR_TILE = [
   'GGGGGGGGGGGGGGGG',
 ];
 
+// Moss-patch variant (§4) scattered into the floor layer for the same
+// reason as Stage 1's FLOOR_TILE_CRACKED.
+export const FOREST_FLOOR_MOSS_TILE = [
+  'GGGGGGGGGGGGGGGG',
+  'G..............G',
+  'G.n....n.......G',
+  'G..............G',
+  'G......n......nG',
+  'G..............G',
+  'Gn.............G',
+  'G..ggg.........G',
+  'G..ggg.........G',
+  'G.....n........G',
+  'G..............G',
+  'G..n.......n...G',
+  'G..............G',
+  'G..............G',
+  'G..............G',
+  'GGGGGGGGGGGGGGGG',
+];
+
+// Hanging paper lantern (§4) scattered into the mid layer between bamboo
+// stalks instead of a uniform BAMBOO_STALK_TILE repeat.
+export const BAMBOO_LANTERN_TILE = [
+  '......kk..oo....',
+  '......GG.oyyo...',
+  '......GG.oyyo...',
+  '......gg..oo....',
+  'kk....gg........',
+  'GG....gg....kk..',
+  'GG....gg....GG..',
+  'gg....gg....GG..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+  'gg....gg....gg..',
+];
+
 // --- Stage 3: Serpent Temple tiles — 16x16 (§3 Commit 28) ------------------
 // Torch-lit stone interior, orange/black palette, pillared background.
 
@@ -823,11 +946,73 @@ export const TEMPLE_PILLAR_TILE = [
   '.....dddd.......',
 ];
 
+// Carved-relief variant (§4) alternated in so the pillar row doesn't read
+// as one column stamped over and over.
+export const TEMPLE_PILLAR_CARVED_TILE = [
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dldd.......',
+  '.....ddld.......',
+  '.....dddd.......',
+  '.....dldd.......',
+  '.....ddld.......',
+  '.....dddd.......',
+  '.....dldd.......',
+  '.....ddld.......',
+  '.....dddd.......',
+  '.....dldd.......',
+  '.....ddld.......',
+  '.....dddd.......',
+  '.....dddd.......',
+  '.....dddd.......',
+];
+
+// Large lit torch (§4) scattered into the far wall layer for variety
+// alongside the small paired torch marks TEMPLE_WALL_TILE already has.
+export const TEMPLE_TORCH_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'd......yy......d',
+  'd.....oyyo.....d',
+  'd.oo..oooo..oo.d',
+  'd.oo...kk...oo.d',
+  'd......kk......d',
+  'dddddddddddddddd',
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'd..............d',
+  'd..............d',
+  'd..............d',
+  'd..............d',
+  'dddddddddddddddd',
+  'kkkkkkkkkkkkkkkk',
+];
+
 export const TEMPLE_FLOOR_TILE = [
   'kkkkkkkkkkkkkkkk',
   'k.d..d..d..d..dk',
   'kdd.dd.dd.dd.ddk',
   'k.d..d..d..d..dk',
+  'kkkkkkkkkkkkkkkk',
+  'k.d..d..d..d..dk',
+  'kdd.dd.dd.dd.ddk',
+  'k.d..d..d..d..dk',
+  'kkkkkkkkkkkkkkkk',
+  'k.d..d..d..d..dk',
+  'kdd.dd.dd.dd.ddk',
+  'k.d..d..d..d..dk',
+  'kkkkkkkkkkkkkkkk',
+  'k.d..d..d..d..dk',
+  'kdd.dd.dd.dd.ddk',
+  'k.d..d..d..d..dk',
+];
+
+// Cracked-flagstone variant (§4).
+export const TEMPLE_FLOOR_CRACKED_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'k.d..d..d..d..dk',
+  'kdd.ddkdd.dd.ddk',
+  'k.d..dk.d..d..dk',
   'kkkkkkkkkkkkkkkk',
   'k.d..d..d..d..dk',
   'kdd.dd.dd.dd.ddk',
@@ -883,6 +1068,27 @@ export const FORTRESS_WALL_TILE = [
   'kkkkkkkkkkkkkkkk',
 ];
 
+// Hanging spiked chain (§4) scattered into the mid wall layer for menace
+// and variety against the plain brick repeat.
+export const FORTRESS_SPIKE_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'd.rr..kk...rr..d',
+  'd.rr...r...rr..d',
+  'dddddddddddddddd',
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'd..rr.......rr.d',
+  'd..rr.......rr.d',
+  'dddddddddddddddd',
+  'kkkkkkkkkkkkkkkk',
+  'dddddddddddddddd',
+  'd.rr.......rr..d',
+  'd.rr.......rr..d',
+  'dddddddddddddddd',
+  'kkkkkkkkkkkkkkkk',
+];
+
 export const FORTRESS_FLOOR_TILE = [
   'kkkkkkkkkkkkkkkk',
   'k.d..........d.k',
@@ -896,6 +1102,26 @@ export const FORTRESS_FLOOR_TILE = [
   'k.d..........d.k',
   'k.d..........d.k',
   'k.d..rrrrrr..d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k..............k',
+  'kkkkkkkkkkkkkkkk',
+];
+
+// Brighter pulsing-rune variant (§4) scattered into the floor layer.
+export const FORTRESS_FLOOR_GLOW_TILE = [
+  'kkkkkkkkkkkkkkkk',
+  'k.d..........d.k',
+  'k.d..oyyyyo..d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..........d.k',
+  'k.d..oyyyyo..d.k',
   'k.d..........d.k',
   'k.d..........d.k',
   'k..............k',

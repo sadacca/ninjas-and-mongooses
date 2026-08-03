@@ -127,16 +127,36 @@ which undercut the game's own premise.
 - Payoff: the fights players spend the most time in (arena locks, boss
   fight) read as intentional rather than placeholder.
 
-### Phase 3 — Environment art pass
+### Phase 3 — Environment art pass — DONE
 **LOE: S-M.**
 
-- Replace `ROOFTOP_TILE`/`FLOOR_TILE`'s stripe patterns with real tile
-  variants (edge, corner, window, damaged) and scattered detail props
-  (chimneys, antennae, laundry lines) on the mid parallax layer instead of
-  a uniform repeat.
-- Consider a 4th foreground parallax layer for depth, if perf allows.
-- Payoff: backgrounds stop reading as a debug grid — high visibility since
-  they're on-screen 100% of the time.
+Delivered for all 4 stages, not just Stage 1 — the "debug grid" critique
+applied equally to Bamboo Forest, Serpent Temple, and The Coil Fortress.
+
+- Floor layers: a damaged/variant tile (`FLOOR_TILE_CRACKED`,
+  `FOREST_FLOOR_MOSS_TILE`, `TEMPLE_FLOOR_CRACKED_TILE`,
+  `FORTRESS_FLOOR_GLOW_TILE`) scattered in via `(i + row) % N` instead of
+  every floor tile being pixel-identical.
+- Mid/far layers: scattered detail props instead of a uniform repeat —
+  chimneys/an antenna/a laundry line on Stage 1's skyline
+  (`ROOFTOP_CHIMNEY_TILE`, `ROOFTOP_ANTENNA_TILE`, `ROOFTOP_LAUNDRY_TILE`),
+  a hanging lantern on Stage 2's bamboo (`BAMBOO_LANTERN_TILE`), a lit
+  torch and alternating plain/carved pillars on Stage 3
+  (`TEMPLE_TORCH_TILE`, `TEMPLE_PILLAR_CARVED_TILE`), and a hanging spiked
+  chain on Stage 4's walls (`FORTRESS_SPIKE_TILE`).
+- Every new tile reuses only the 16 static `PALETTE` keys (not the Phase 0
+  material-ramp pool, which claims chars dynamically at runtime) and was
+  verified 16x16 with valid palette characters via a standalone Node
+  script before wiring into stage.js, then visually confirmed rendering
+  correctly (all 4 stages, 2 camera positions each, no console errors).
+- Deferred: the 4th foreground parallax layer floated as a "consider... if
+  perf allows" option in the original scope. Skipped this pass to keep
+  the phase at its stated S-M size — the mid/far layer variety above
+  already delivers the "stops reading as a debug grid" payoff on its own.
+  Worth a follow-up phase if more depth is wanted.
+- Payoff: all 4 stages' backgrounds now read as authored spaces instead of
+  a repeating pattern — visible 100% of the time, so highest ROI of any
+  phase for continuous screen time.
 
 ### Phase 4 — Juice/FX polish — DONE
 **LOE: S.**
