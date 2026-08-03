@@ -263,12 +263,11 @@ by re-running the same browser smoke tests used throughout this session
 (page load, gameplay, HUD, all 4 stages) with no visual diff.
 
 **Step 2 — Convert data.js's spatial constants to `WORLD_SCALE`-derived
-values.** Every field below is a raw pixel or px/frame quantity and
-needs a `× WORLD_SCALE`; everything else in data.js (frame counts, HP,
-damage, probabilities, multipliers, ratios like `CAMERA.*_LAYER_SPEED`
-or `KNOCKBACK.NORMAL_FRICTION`) is resolution-independent and must NOT
-be touched — audited field-by-field so this step doesn't silently
-rescale game balance:
+values. DONE.** Added a `px(n) => n * WORLD_SCALE` helper right after the
+constant and wrapped every raw pixel/px-per-frame field with it —
+everything else in data.js (frame counts, HP, damage, probabilities,
+multipliers, ratios like `CAMERA.*_LAYER_SPEED` or
+`KNOCKBACK.NORMAL_FRICTION`) was deliberately left untouched:
 - `FLOOR.TOP`, `FLOOR.Z_MIN`, `FLOOR.Z_MAX`
 - `PHYSICS.GRAVITY`
 - `SPECIAL.PROJECTILE_SPEED`, `SPECIAL.PROJECTILE_SPREAD_Z`
@@ -285,10 +284,26 @@ rescale game balance:
 - `CONSTRICTOR_AI.GRAB_RANGE_X`
 - `COBRA_AI.PROJECTILE_SPEED`
 - `MAMBA_AI.TELEPORT_DISTANCE`
-- `main.js`'s `getReach()` fallback (`?? 16`)
+- `main.js`'s `getReach()` fallback, now `ENEMY_AI.REACH` instead of a
+  bare `?? 16`
 
-Land at `WORLD_SCALE = 1` (no-op, verified same as Step 1), so this is
-purely a mechanical/low-risk conversion pass, not a behavior change.
+The original audit above missed 3 fields, caught while implementing
+(not every spatial field announces itself as clearly as `RANGE` or
+`SPEED`) — added alongside the rest, same `px()` treatment:
+`CHARACTERS.rikki.special.travelDistance` (Spin-Dash's travel distance,
+used as `travelDistance / SPECIAL.DURATION_FRAMES` in player.js),
+`ENEMIES.spittingCobra.minDistance`/`.maxDistance`, and
+`BOSSES.nagaPriestess.boltSpeed`. Worth remembering for Steps 3-5: an
+audit written before touching the code is a starting checklist, not a
+guarantee — verify against actual usage while implementing, the same
+way this pass did.
+
+Verified at `WORLD_SCALE = 1`: a standalone script compared every
+scaled value against its original pre-Step-2 number (all matched
+exactly — true no-op), plus a full browser regression pass with the F1
+debug-hitbox overlay on, engaging the first enemy wave in real combat
+(hurtboxes render at the right size/position, wave-lock triggers,
+damage exchanges normally, no console errors).
 
 **Step 3 — Entity hitboxes, combat depths, stage tile size and layout.**
 - `entity.js`'s `Entity` default `w`/`h`, `player.js`'s `PLAYER_SIZE`
