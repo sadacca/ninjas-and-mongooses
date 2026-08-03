@@ -13,15 +13,14 @@ const PORTRAITS = { kage: KAGE_IDLE[0], rikki: RIKKI_IDLE[0] };
 const ACCENT = { 1: '#68c8f0', 2: '#f08030' };
 
 const PANEL_W = 34 * WORLD_SCALE;
-// Source crop, in the portrait sprite's own unscaled pixel space (KAGE_IDLE/
-// RIKKI_IDLE's canvas isn't scaled until sprite-canvas scaling, §4 Phase 5
-// Step 5 — these two stay raw pixel counts until then, moving together
-// with that step, not with WORLD_SCALE now).
-const PORTRAIT_CROP_W = 16;
-const PORTRAIT_CROP_H = 18; // crops the legs off the 16x24 frame — a bust portrait
-// Destination size on the HUD — this is layout, so it scales now.
-const PORTRAIT_W = PORTRAIT_CROP_W * WORLD_SCALE;
-const PORTRAIT_H = PORTRAIT_CROP_H * WORLD_SCALE;
+// Source crop, in the portrait sprite's own pixel space — KAGE_IDLE's
+// canvas is now genuinely 16*WORLD_SCALE wide (sprites.js builders scale
+// with WORLD_SCALE too, §4 Phase 5 Step 5), so this scales alongside it.
+// Destination draw size is the same 1:1 (always was, even before Step 5).
+const PORTRAIT_CROP_W = 16 * WORLD_SCALE;
+const PORTRAIT_CROP_H = 18 * WORLD_SCALE; // crops the legs off the 16x24 frame — a bust portrait
+const PORTRAIT_W = PORTRAIT_CROP_W;
+const PORTRAIT_H = PORTRAIT_CROP_H;
 const FONT_SIZE = 8 * WORLD_SCALE; // canvas text doesn't scale with anything else automatically
 
 // Ghost bar lags behind real HP, draining toward it slowly so a big hit

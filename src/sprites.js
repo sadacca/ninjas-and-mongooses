@@ -2,6 +2,7 @@
 // Palette indices are defined in gfx.js (see PALETTE).
 
 import { getMaterialRamp } from './gfx.js';
+import { WORLD_SCALE } from './data.js';
 //
 // Humanoid frames below are built procedurally from rectangle "parts" rather
 // than typed pixel-by-pixel: paintRect() stamps parts into a color grid,
@@ -24,34 +25,57 @@ function paintRect(grid, x0, y0, w, h, color) {
   }
 }
 
+// x/y are in the builder's logical (WORLD_SCALE=1) coordinate space, same
+// as paintFlatRect/paintShadedRect below — scaled to a single real pixel at
+// the corresponding position, not an SxS block. That's deliberate (§4 Phase
+// 5 Step 5): a scaled-up eye/claw dot stays exactly 1px, the same way
+// outlineSilhouette()'s outline stays 1px regardless of a part's size —
+// see paintShadedRect's shading bevel for why that's a feature, not a gap.
 function paintPixel(grid, x, y, color) {
-  if (y >= 0 && y < grid.length && x >= 0 && x < grid[0].length) grid[y][x] = color;
+  const px = x * WORLD_SCALE;
+  const py = y * WORLD_SCALE;
+  if (py >= 0 && py < grid.length && px >= 0 && px < grid[0].length) grid[py][px] = color;
 }
 
 // Erases one pixel back to background in both grids — used to round off a
 // painted rect's square corner before outlineSilhouette() runs, so the
-// outline wraps the notch instead of a hard 90-degree corner.
+// outline wraps the notch instead of a hard 90-degree corner. Same 1px
+// (not SxS) scaling rationale as paintPixel above.
 function clipCorner(grid, groupGrid, x, y) {
-  if (y < 0 || y >= grid.length || x < 0 || x >= grid[0].length) return;
-  grid[y][x] = null;
-  groupGrid[y][x] = null;
+  const px = x * WORLD_SCALE;
+  const py = y * WORLD_SCALE;
+  if (py < 0 || py >= grid.length || px < 0 || px >= grid[0].length) return;
+  grid[py][px] = null;
+  groupGrid[py][px] = null;
 }
 
 // Paints a rect with a flat color, tagging `groupGrid` with the same color
 // as the part's identity — used by outlineSilhouette() to tell a seam
 // between two different parts (inked black) from a shading transition
-// inside one part (inked with a material-dark outline instead).
+// inside one part (inked with a material-dark outline instead). x0/y0/w/h
+// are logical (WORLD_SCALE=1) coordinates, scaled to real pixels here —
+// every builder function is written once, in logical units, and scales
+// automatically through this and paintShadedRect (§4 Phase 5 Step 5).
 function paintFlatRect(grid, groupGrid, x0, y0, w, h, color) {
-  paintRect(grid, x0, y0, w, h, color);
-  paintRect(groupGrid, x0, y0, w, h, color);
+  const S = WORLD_SCALE;
+  paintRect(grid, x0 * S, y0 * S, w * S, h * S, color);
+  paintRect(groupGrid, x0 * S, y0 * S, w * S, h * S, color);
 }
 
 // Paints a rect shaded for a fixed upper-left light source: a highlight
 // wash on the top/left edges, a shadow wash on the bottom/right edges, and
 // the material's base tone in between. `groupGrid` is tagged with the flat
 // base color throughout, so the shadow/highlight/base split within this
-// rect never reads as a seam against neighboring parts.
+// rect never reads as a seam against neighboring parts. x0/y0/w/h are
+// logical coordinates (see paintFlatRect above); the highlight/shadow
+// bevel below is always exactly 1 real pixel thick relative to the
+// already-scaled w/h, so it reads proportionally finer as WORLD_SCALE
+// grows instead of just being a blockier version of the same shading —
+// the main reason Step 5 gives real detail instead of scaleSprite()-style
+// pixel-doubling.
 function paintShadedRect(grid, groupGrid, x0, y0, w, h, baseChar) {
+  const S = WORLD_SCALE;
+  x0 *= S; y0 *= S; w *= S; h *= S;
   const ramp = getMaterialRamp(baseChar);
   paintRect(grid, x0, y0, w, h, ramp.base);
   paintRect(groupGrid, x0, y0, w, h, baseChar);
@@ -107,6 +131,21 @@ function scaleSprite(rows, sx, sy) {
   return out;
 }
 
+// Scales a hand-typed literal sprite (stage tiles, projectiles, icons — art
+// that isn't run through buildHumanoid()/paintShadedRect() and so can't
+// benefit from that code path's automatic WORLD_SCALE handling) by nearest-
+// neighbor pixel-doubling (§4 Phase 5 Step 5). At WORLD_SCALE=1 this is a
+// true no-op (repeat(1) reproduces the original string exactly). Unlike
+// the procedural rigs, these sprites don't get proportionally finer
+// shading for free — they're literal pixel art, so a higher WORLD_SCALE
+// just makes them blockier until someone hand-redraws them at the new
+// resolution (Step 7). Detects a multi-frame sprite (array of frames,
+// e.g. SHURIKEN_SPIN) the same way entity.js's Projectile does.
+function scaleTile(sprite) {
+  if (Array.isArray(sprite[0])) return sprite.map((frame) => scaleSprite(frame, WORLD_SCALE, WORLD_SCALE));
+  return scaleSprite(sprite, WORLD_SCALE, WORLD_SCALE);
+}
+
 // --- Humanoid builder (16x24) — Kage only; Rikki and the Snake Army use ---
 // --- buildMongoose()/buildNaga() below so their silhouettes read as the
 // --- actual animals they are rather than recolored humans (Phase 1).
@@ -121,8 +160,8 @@ function buildHumanoid({
   armPose = 'idle',
   crouch = 0,
 }) {
-  const W = 18;
-  const H = 26;
+  const W = 18 * WORLD_SCALE;
+  const H = 26 * WORLD_SCALE;
   const grid = blankGrid(W, H);
   const groupGrid = blankGrid(W, H);
 
@@ -204,8 +243,8 @@ function buildMongoose({
   armPose = 'idle',
   crouch = 0,
 }) {
-  const W = 22;
-  const H = 30;
+  const W = 22 * WORLD_SCALE;
+  const H = 30 * WORLD_SCALE;
   const grid = blankGrid(W, H);
   const groupGrid = blankGrid(W, H);
 
@@ -297,8 +336,8 @@ function buildNaga({
   armPose = 'idle',
   crouch = 0,
 }) {
-  const W = 22;
-  const H = 30;
+  const W = 22 * WORLD_SCALE;
+  const H = 30 * WORLD_SCALE;
   const grid = blankGrid(W, H);
   const groupGrid = blankGrid(W, H);
 
@@ -376,8 +415,8 @@ function buildConstrictorNaga({
   armPose = 'idle',
   crouch = 0,
 }) {
-  const W = 22;
-  const H = 30;
+  const W = 22 * WORLD_SCALE;
+  const H = 30 * WORLD_SCALE;
   const grid = blankGrid(W, H);
   const groupGrid = blankGrid(W, H);
 
@@ -451,8 +490,8 @@ function buildMambaNaga({
   armPose = 'idle',
   crouch = 0,
 }) {
-  const W = 22;
-  const H = 30;
+  const W = 22 * WORLD_SCALE;
+  const H = 30 * WORLD_SCALE;
   const grid = blankGrid(W, H);
   const groupGrid = blankGrid(W, H);
 
@@ -525,8 +564,8 @@ function buildFangBoss({
   armPose = 'idle',
   crouch = 0,
 }) {
-  const W = 44;
-  const H = 60;
+  const W = 44 * WORLD_SCALE;
+  const H = 60 * WORLD_SCALE;
   const grid = blankGrid(W, H);
   const groupGrid = blankGrid(W, H);
 
@@ -786,7 +825,7 @@ export const MAMBA_GETUP = buildMambaNaga({ ...MAMBA_BODY, legPhase: 2, armPose:
 
 // --- Projectiles — 8x8 (§1.4, Commit 16) -----------------------------------
 
-export const SHURIKEN = [
+export const SHURIKEN = scaleTile([
   '........',
   '...kk...',
   '..klwk..',
@@ -795,9 +834,9 @@ export const SHURIKEN = [
   '.klwwwk.',
   '..klwk..',
   '...kk...',
-];
+]);
 
-export const VENOM_GLOB = [
+export const VENOM_GLOB = scaleTile([
   '........',
   '..kggk..',
   '.kgGGgk.',
@@ -806,12 +845,12 @@ export const VENOM_GLOB = [
   '.kgGGgk.',
   '..kggk..',
   '........',
-];
+]);
 
 // 2-frame glint alternation — cheap "spin" readable at 3x scale without a
 // true rotation (a 4-point shuriken looks near-identical at 90-degree
 // rotation increments anyway; what sells the spin is the highlight moving).
-export const SHURIKEN_SPIN = [
+export const SHURIKEN_SPIN = scaleTile([
   SHURIKEN,
   [
     '........',
@@ -823,11 +862,11 @@ export const SHURIKEN_SPIN = [
     '..kllk..',
     '...kk...',
   ],
-];
+]);
 
 // 3-frame squash/stretch wobble (§4 Juice/FX polish) so the venom glob
 // reads as a wet, unstable blob instead of a static icon in flight.
-export const VENOM_GLOB_WOBBLE = [
+export const VENOM_GLOB_WOBBLE = scaleTile([
   VENOM_GLOB,
   [
     '........',
@@ -849,13 +888,13 @@ export const VENOM_GLOB_WOBBLE = [
     '..kggk..',
     '...kk...',
   ],
-];
+]);
 
 // --- Particle sprites — 6x6 (§4 Juice/FX polish) ---------------------------
 // Small drawSprite-based frames for impact/landing FX, replacing plain
 // colored rects for the two effects players see most often.
 
-export const HIT_SPARK = [
+export const HIT_SPARK = scaleTile([
   [
     '..kk..',
     '.kyyk.',
@@ -872,20 +911,20 @@ export const HIT_SPARK = [
     '..kk..',
     '......',
   ],
-];
+]);
 
-export const DUST_PUFF = [
+export const DUST_PUFF = scaleTile([
   '......',
   '.llll.',
   'l....l',
   'l....l',
   '.llll.',
   '......',
-];
+]);
 
 // --- Stage 1: Moonlit Rooftops tiles — 16x16 (§3 Commit 22) ----------------
 
-export const ROOFTOP_TILE = [
+export const ROOFTOP_TILE = scaleTile([
   'kkkkkkkkkkkkkkkk',
   'dddddddddddddddd',
   'dldldldldldldldl',
@@ -902,9 +941,9 @@ export const ROOFTOP_TILE = [
   'dddddddddddddddd',
   'dldldldldldldldl',
   'dddddddddddddddd',
-];
+]);
 
-export const ROOFTOP_TILE_WINDOW = [
+export const ROOFTOP_TILE_WINDOW = scaleTile([
   'kkkkkkkkkkkkkkkk',
   'dddddddddddddddd',
   'dldld..dldldldld',
@@ -921,9 +960,9 @@ export const ROOFTOP_TILE_WINDOW = [
   'dddddddddddddddd',
   'dldldldldldldldl',
   'dddddddddddddddd',
-];
+]);
 
-export const SKY_TILE = [
+export const SKY_TILE = scaleTile([
   '................',
   '................',
   '................',
@@ -940,9 +979,9 @@ export const SKY_TILE = [
   '................',
   '................',
   '................',
-];
+]);
 
-export const FLOOR_TILE = [
+export const FLOOR_TILE = scaleTile([
   'llllllllllllllll',
   'l..............l',
   'l.dddddddddddd.l',
@@ -959,12 +998,12 @@ export const FLOOR_TILE = [
   'l.d..........d.l',
   'l..............l',
   'llllllllllllllll',
-];
+]);
 
 // Damaged variant (§4 Environment art pass) — scattered into the floor
 // layer occasionally so the fight surface stops reading as a flawless
 // repeat.
-export const FLOOR_TILE_CRACKED = [
+export const FLOOR_TILE_CRACKED = scaleTile([
   'llllllllllllllll',
   'l..............l',
   'l.dddddddddddd.l',
@@ -981,11 +1020,11 @@ export const FLOOR_TILE_CRACKED = [
   'l.d..........d.l',
   'l..............l',
   'llllllllllllllll',
-];
+]);
 
 // Rooftop skyline detail props (§4): scattered into the mid layer instead
 // of a uniform ROOFTOP_TILE repeat in both directions.
-export const ROOFTOP_CHIMNEY_TILE = [
+export const ROOFTOP_CHIMNEY_TILE = scaleTile([
   '................',
   '.....nnnn.......',
   '.....nNNn.......',
@@ -1002,9 +1041,9 @@ export const ROOFTOP_CHIMNEY_TILE = [
   'dddddddddddddddd',
   'dldldldldldldldl',
   'dddddddddddddddd',
-];
+]);
 
-export const ROOFTOP_ANTENNA_TILE = [
+export const ROOFTOP_ANTENNA_TILE = scaleTile([
   '.......k........',
   '.......k........',
   '.......k........',
@@ -1021,9 +1060,9 @@ export const ROOFTOP_ANTENNA_TILE = [
   'dddddddddddddddd',
   'dldldldldldldldl',
   'dddddddddddddddd',
-];
+]);
 
-export const ROOFTOP_LAUNDRY_TILE = [
+export const ROOFTOP_LAUNDRY_TILE = scaleTile([
   'kkkkkkkkkkkkkkkk',
   'dddddddddddddddd',
   'dldldldldldldldl',
@@ -1040,12 +1079,12 @@ export const ROOFTOP_LAUNDRY_TILE = [
   'dldldldldldldldl',
   'dddddddddddddddd',
   'dldldldldldldldl',
-];
+]);
 
 // --- Stage 2: Bamboo Forest tiles — 16x16 (§3 Commit 28) -------------------
 // Dusk sky, layered bamboo silhouettes, a dirt-and-grass floor.
 
-export const DUSK_SKY_TILE = [
+export const DUSK_SKY_TILE = scaleTile([
   'oooooooooooooooo',
   'oooooooooooooooo',
   'pppppppppppppppp',
@@ -1062,9 +1101,9 @@ export const DUSK_SKY_TILE = [
   '................',
   '................',
   '................',
-];
+]);
 
-export const BAMBOO_STALK_TILE = [
+export const BAMBOO_STALK_TILE = scaleTile([
   '......kk........',
   '......GG........',
   '......GG........',
@@ -1081,9 +1120,9 @@ export const BAMBOO_STALK_TILE = [
   'gg....gg....gg..',
   'gg....gg....gg..',
   'gg....gg....gg..',
-];
+]);
 
-export const FOREST_FLOOR_TILE = [
+export const FOREST_FLOOR_TILE = scaleTile([
   'GGGGGGGGGGGGGGGG',
   'G..............G',
   'G.n....n.......G',
@@ -1100,11 +1139,11 @@ export const FOREST_FLOOR_TILE = [
   'G..............G',
   'G..............G',
   'GGGGGGGGGGGGGGGG',
-];
+]);
 
 // Moss-patch variant (§4) scattered into the floor layer for the same
 // reason as Stage 1's FLOOR_TILE_CRACKED.
-export const FOREST_FLOOR_MOSS_TILE = [
+export const FOREST_FLOOR_MOSS_TILE = scaleTile([
   'GGGGGGGGGGGGGGGG',
   'G..............G',
   'G.n....n.......G',
@@ -1121,11 +1160,11 @@ export const FOREST_FLOOR_MOSS_TILE = [
   'G..............G',
   'G..............G',
   'GGGGGGGGGGGGGGGG',
-];
+]);
 
 // Hanging paper lantern (§4) scattered into the mid layer between bamboo
 // stalks instead of a uniform BAMBOO_STALK_TILE repeat.
-export const BAMBOO_LANTERN_TILE = [
+export const BAMBOO_LANTERN_TILE = scaleTile([
   '......kk..oo....',
   '......GG.oyyo...',
   '......GG.oyyo...',
@@ -1142,12 +1181,12 @@ export const BAMBOO_LANTERN_TILE = [
   'gg....gg....gg..',
   'gg....gg....gg..',
   'gg....gg....gg..',
-];
+]);
 
 // --- Stage 3: Serpent Temple tiles — 16x16 (§3 Commit 28) ------------------
 // Torch-lit stone interior, orange/black palette, pillared background.
 
-export const TEMPLE_WALL_TILE = [
+export const TEMPLE_WALL_TILE = scaleTile([
   'kkkkkkkkkkkkkkkk',
   'dddddddddddddddd',
   'd..............d',
@@ -1164,9 +1203,9 @@ export const TEMPLE_WALL_TILE = [
   'd..............d',
   'dddddddddddddddd',
   'kkkkkkkkkkkkkkkk',
-];
+]);
 
-export const TEMPLE_PILLAR_TILE = [
+export const TEMPLE_PILLAR_TILE = scaleTile([
   '.....dddd.......',
   '.....dddd.......',
   '.....dddd.......',
@@ -1183,11 +1222,11 @@ export const TEMPLE_PILLAR_TILE = [
   '.....dddd.......',
   '.....dddd.......',
   '.....dddd.......',
-];
+]);
 
 // Carved-relief variant (§4) alternated in so the pillar row doesn't read
 // as one column stamped over and over.
-export const TEMPLE_PILLAR_CARVED_TILE = [
+export const TEMPLE_PILLAR_CARVED_TILE = scaleTile([
   '.....dddd.......',
   '.....dddd.......',
   '.....dldd.......',
@@ -1204,11 +1243,11 @@ export const TEMPLE_PILLAR_CARVED_TILE = [
   '.....dddd.......',
   '.....dddd.......',
   '.....dddd.......',
-];
+]);
 
 // Large lit torch (§4) scattered into the far wall layer for variety
 // alongside the small paired torch marks TEMPLE_WALL_TILE already has.
-export const TEMPLE_TORCH_TILE = [
+export const TEMPLE_TORCH_TILE = scaleTile([
   'kkkkkkkkkkkkkkkk',
   'dddddddddddddddd',
   'd......yy......d',
@@ -1225,9 +1264,9 @@ export const TEMPLE_TORCH_TILE = [
   'd..............d',
   'dddddddddddddddd',
   'kkkkkkkkkkkkkkkk',
-];
+]);
 
-export const TEMPLE_FLOOR_TILE = [
+export const TEMPLE_FLOOR_TILE = scaleTile([
   'kkkkkkkkkkkkkkkk',
   'k.d..d..d..d..dk',
   'kdd.dd.dd.dd.ddk',
@@ -1244,10 +1283,10 @@ export const TEMPLE_FLOOR_TILE = [
   'k.d..d..d..d..dk',
   'kdd.dd.dd.dd.ddk',
   'k.d..d..d..d..dk',
-];
+]);
 
 // Cracked-flagstone variant (§4).
-export const TEMPLE_FLOOR_CRACKED_TILE = [
+export const TEMPLE_FLOOR_CRACKED_TILE = scaleTile([
   'kkkkkkkkkkkkkkkk',
   'k.d..d..d..d..dk',
   'kdd.ddkdd.dd.ddk',
@@ -1264,12 +1303,12 @@ export const TEMPLE_FLOOR_CRACKED_TILE = [
   'k.d..d..d..d..dk',
   'kdd.dd.dd.dd.ddk',
   'k.d..d..d..d..dk',
-];
+]);
 
 // --- Stage 4: The Coil Fortress tiles — 16x16 (§3 Commit 28) ---------------
 // Red/black palette, lava glow background, the final approach.
 
-export const LAVA_GLOW_TILE = [
+export const LAVA_GLOW_TILE = scaleTile([
   'kkkkkkkkkkkkkkkk',
   'kkkkkkkkkkkkkkkk',
   'kkrkkkkkkkkkrkkk',
@@ -1286,9 +1325,9 @@ export const LAVA_GLOW_TILE = [
   'kkkkkkkkkkkkkkkk',
   'kkkkkkkkkkkkkkkk',
   'kkkkkkkkkkkkkkkk',
-];
+]);
 
-export const FORTRESS_WALL_TILE = [
+export const FORTRESS_WALL_TILE = scaleTile([
   'kkkkkkkkkkkkkkkk',
   'dddddddddddddddd',
   'd.rr.......rr..d',
@@ -1305,11 +1344,11 @@ export const FORTRESS_WALL_TILE = [
   'd.rr.......rr..d',
   'dddddddddddddddd',
   'kkkkkkkkkkkkkkkk',
-];
+]);
 
 // Hanging spiked chain (§4) scattered into the mid wall layer for menace
 // and variety against the plain brick repeat.
-export const FORTRESS_SPIKE_TILE = [
+export const FORTRESS_SPIKE_TILE = scaleTile([
   'kkkkkkkkkkkkkkkk',
   'dddddddddddddddd',
   'd.rr..kk...rr..d',
@@ -1326,9 +1365,9 @@ export const FORTRESS_SPIKE_TILE = [
   'd.rr.......rr..d',
   'dddddddddddddddd',
   'kkkkkkkkkkkkkkkk',
-];
+]);
 
-export const FORTRESS_FLOOR_TILE = [
+export const FORTRESS_FLOOR_TILE = scaleTile([
   'kkkkkkkkkkkkkkkk',
   'k.d..........d.k',
   'k.d..rrrrrr..d.k',
@@ -1345,10 +1384,10 @@ export const FORTRESS_FLOOR_TILE = [
   'k.d..........d.k',
   'k..............k',
   'kkkkkkkkkkkkkkkk',
-];
+]);
 
 // Brighter pulsing-rune variant (§4) scattered into the floor layer.
-export const FORTRESS_FLOOR_GLOW_TILE = [
+export const FORTRESS_FLOOR_GLOW_TILE = scaleTile([
   'kkkkkkkkkkkkkkkk',
   'k.d..........d.k',
   'k.d..oyyyyo..d.k',
@@ -1365,7 +1404,7 @@ export const FORTRESS_FLOOR_GLOW_TILE = [
   'k.d..........d.k',
   'k..............k',
   'kkkkkkkkkkkkkkkk',
-];
+]);
 
 // --- Fang (Stage 1 boss, Constrictor variant) — 44x60, native resolution
 // (Phase 2: buildFangBoss(), not scaleSprite(buildNaga(...), 2, 2)) --------
@@ -1469,7 +1508,7 @@ export const OURO_GETUP = scaleSprite(buildNaga({ ...OURO_BODY, legPhase: 2, arm
 
 // --- Breakables and pickups (§3 Commit 23) ----------------------------------
 
-export const CRATE = [
+export const CRATE = scaleTile([
   '................',
   '.kkkkkkkkkkkkkk.',
   '.knNnNnNnNnNnNk.',
@@ -1486,9 +1525,9 @@ export const CRATE = [
   '.kNnNnNnNnNnNnk.',
   '.kkkkkkkkkkkkkk.',
   '................',
-];
+]);
 
-export const BARREL = [
+export const BARREL = scaleTile([
   '................',
   '..kkkkkkkkkkkk..',
   '.kddddddddddddk.',
@@ -1505,9 +1544,9 @@ export const BARREL = [
   '..kkkkkkkkkkkk..',
   '................',
   '................',
-];
+]);
 
-export const SUSHI_ICON = [
+export const SUSHI_ICON = scaleTile([
   '........',
   '.wwwwww.',
   '.wrrrrw.',
@@ -1516,9 +1555,9 @@ export const SUSHI_ICON = [
   '.wrrrrw.',
   '.wwwwww.',
   '........',
-];
+]);
 
-export const SCROLL_ICON = [
+export const SCROLL_ICON = scaleTile([
   '........',
   '.yyyyyy.',
   '.y....y.',
@@ -1527,9 +1566,9 @@ export const SCROLL_ICON = [
   '.y....y.',
   '.yyyyyy.',
   '........',
-];
+]);
 
-export const COIN_ICON = [
+export const COIN_ICON = scaleTile([
   '........',
   '..oooo..',
   '.oyyyyo.',
@@ -1538,10 +1577,10 @@ export const COIN_ICON = [
   '.oyyyyo.',
   '..oooo..',
   '........',
-];
+]);
 
 // 16x16 test sprite used to validate the pixel-art pipeline (Commit 2).
-export const SHURIKEN_TEST = [
+export const SHURIKEN_TEST = scaleTile([
   '................',
   '.......kk.......',
   '......kwwk......',
@@ -1558,4 +1597,4 @@ export const SHURIKEN_TEST = [
   '......kwwk......',
   '.......kk.......',
   '................',
-];
+]);
