@@ -1,6 +1,7 @@
 # Graphics Enhancement Plan — 8-bit/16-bit Visual Target
 
-Status: Phases 0-1 done. Tracks the work to take the game's sprite and
+Status: Phases 0-4 done; Phase 5 is a roadmap proposal, not started. Tracks
+the work to take the game's sprite and
 tile art from its current placeholder/procedural look to something evocative
 of era-authentic 8-bit (NES) or 16-bit (SNES) console art. Nothing in this
 doc changes gameplay code or feel-tuning — it's scoped to `gfx.js`,
@@ -116,16 +117,41 @@ which undercut the game's own premise.
   size does real work signaling "animal" vs. "human" instead of just being
   set dressing.
 
-### Phase 2 — Boss & mid-tier enemy silhouettes
+### Phase 2 — Boss & mid-tier enemy silhouettes — DONE
 **LOE: M.**
 
-- Hand-tune unique silhouettes for Constrictor, Mamba Ninja, and Fang
-  (boss) instead of the scaled-up grunt rig — bosses need actual
-  high-detail art, not `scaleSprite()` applied to low-detail source frames.
-- Add anticipation/impact in-between attack frames (windup -> strike ->
-  recoil) instead of the current two-pose jump cut.
+- New `buildConstrictorNaga()` (22x30): wider hood, a light-grey armor-plate
+  band across the torso, and a thicker tail — reads as "bulky and armored"
+  instead of a recolored grunt.
+- New `buildMambaNaga()` (22x30): a shinobi mask band over the lower face
+  instead of a crest, and a sleeker hood — mirrors the player's own ninja
+  per its original design intent instead of reading as another grunt.
+  Torso/arm/tail coordinates are unchanged from the shared `buildNaga()`
+  rig; only the head reads differently.
+- New `buildFangBoss()` (44x60, native resolution): replaces
+  `scaleSprite(buildNaga(...), 2, 2)` — a hand-authored boss silhouette
+  with a spiked hood and clawed hands that pixel-doubling could never
+  produce, not just the grunt rig blown up.
+- Anticipation -> strike -> recoil in-between attack frames, synced to the
+  actual hitbox-active window rather than added as separate cosmetic
+  timing: `enemy.js`'s `doAttack()` now picks `CONSTRICTOR_ATTACK`/
+  `MAMBA_ATTACK`'s 3 frames by comparing the attack's `localFrame` against
+  `ENEMY_AI.ATTACK_ACTIVE_START_FRAME`/`END_FRAME`, and Fang's
+  `doCharge()`/`doGroundpound()` do the same 2-frame lunge/trail and
+  slam/aftermath switch on `aiTimer`. Verified the exact frame sequence
+  via a standalone script driving the real `Enemy`/`FangBoss` classes
+  (strike frame lines up with `hitboxActive` exactly).
+- Scoped to the 3 enemies the original bullet named, matching its own
+  stated boundary ("the fights players spend the most time in") — the
+  remaining grunts (viperGrunt, sidewinder, spittingCobra) and the other 3
+  bosses keep single-frame attacks. Their `doAttack()`/generic frame
+  selection degrades safely to frame 0 (verified: `Math.min(poseIndex,
+  frames.length - 1)` clamps for any single-frame set), so extending this
+  to more enemies later is just adding frames to their sprite arrays, no
+  further animation-code changes needed.
 - Payoff: the fights players spend the most time in (arena locks, boss
-  fight) read as intentional rather than placeholder.
+  fight) read as intentional rather than placeholder — both in silhouette
+  and in how the attacks themselves move.
 
 ### Phase 3 — Environment art pass — DONE
 **LOE: S-M.**
@@ -238,12 +264,17 @@ every pixel-denominated constant in the game," not a sprite-only change.
 
 ## Sequencing recommendation
 
-Start with Phase 0: lowest risk, no gameplay-code changes, validates the
-target shading/outline look across every existing sprite before committing
-to the more expensive hand-authored silhouette work in Phases 1-2. Phase
-1 vs. investing in a richer procedural part-shape system (curved rects,
-per-part tapering) is the key decision that governs total cost of
-Phases 1-2 — worth revisiting once Phase 0 is in and reviewed.
+Phases 0-4 shipped in the order proposed: Phase 0's shading/outline
+foundation first (lowest risk, validated across every sprite before
+committing to hand-authored silhouette work), then Phase 1 (hero +
+species-accurate animal/serpent rigs), then the remaining med/low-LOE
+phases in ascending order — Phase 4 (juice/FX), Phase 3 (environment art),
+Phase 2 (boss/mid-tier silhouettes) — each verified and committed
+independently before starting the next. Only Phase 5 (native resolution
+doubling) remains, and it's intentionally still just a roadmap proposal:
+its own section spells out why it's a different kind of change (touches
+gameplay-feel constants, not just art) and should be scoped as its own
+isolated effort rather than picked up incidentally.
 
 ## Non-goals
 
