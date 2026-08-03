@@ -49,6 +49,40 @@ function clipCorner(grid, groupGrid, x, y) {
   groupGrid[py][px] = null;
 }
 
+// Paints a small NxN detail square (eyes, claws, scale-glints) anchored at
+// the same logical (x, y) paintPixel uses, but grows past a 1x1 dot once
+// WORLD_SCALE actually gives enough real-pixel budget to hold one (§4 Phase
+// 5 Step 7 — this is the "eye/claw dots stay literally 1px" gap Step 5's
+// writeup flagged as future work). At WORLD_SCALE=1 DETAIL_SIZE below is
+// still exactly 1, so this reproduces the old single-pixel dot unchanged.
+// h defaults to w (a square), but callers can pass a wider/shorter h — used
+// by buildNaga for a horizontal slit-pupil instead of a round one.
+function paintDetailSquare(grid, x, y, color, w, h = w) {
+  const px = x * WORLD_SCALE;
+  const py = y * WORLD_SCALE;
+  for (let dy = 0; dy < h; dy++) {
+    for (let dx = 0; dx < w; dx++) {
+      const gx = px + dx;
+      const gy = py + dy;
+      if (gy >= 0 && gy < grid.length && gx >= 0 && gx < grid[0].length) grid[gy][gx] = color;
+    }
+  }
+}
+
+// A single catchlight pixel in the top-right corner of a paintDetailSquare
+// eye — only worth drawing once the eye is big enough to hold one distinct
+// from its own outline, hence the size >= 2 guard.
+function paintCatchlight(grid, x, y, size, color = 'w') {
+  if (size < 2) return;
+  const gx = x * WORLD_SCALE + size - 1;
+  const gy = y * WORLD_SCALE;
+  if (gy >= 0 && gy < grid.length && gx >= 0 && gx < grid[0].length) grid[gy][gx] = color;
+}
+
+// Grows with WORLD_SCALE so eyes/claws read as real detail once there's
+// pixel budget for it, but never shrinks below the original 1px dot.
+const DETAIL_SIZE = Math.max(1, Math.round(WORLD_SCALE / 2));
+
 // Paints a rect with a flat color, tagging `groupGrid` with the same color
 // as the part's identity — used by outlineSilhouette() to tell a seam
 // between two different parts (inked black) from a shading transition
@@ -182,6 +216,10 @@ function buildHumanoid({
   paintShadedRect(grid, groupGrid, 5, torsoY + 5, 7, 2, bodyDark);
   clipCorner(grid, groupGrid, 5, torsoY);
   clipCorner(grid, groupGrid, 11, torsoY);
+  // Waist sash (§4 Phase 5 Step 7): same pre-outline flat-part technique as
+  // the headband above, so it reads as its own part with a proper black
+  // seam instead of a flat recolor.
+  paintFlatRect(grid, groupGrid, 5, torsoY + 4, 7, 1, accent);
 
   // Arms (relative to torso)
   if (armPose === 'idle' || armPose === 'walk') {
@@ -221,9 +259,15 @@ function buildHumanoid({
 
   outlineSilhouette(grid, groupGrid);
 
-  // Eyes, stamped after outlining so they read clearly.
-  paintPixel(grid, 8, headY + 2, 'k');
-  paintPixel(grid, 9, headY + 2, 'k');
+  // Brow + eyes, stamped after outlining so they read clearly. Eye size
+  // grows with WORLD_SCALE (§4 Phase 5 Step 7) instead of staying a fixed
+  // 1px dot, with a catchlight once there's room for one.
+  paintPixel(grid, 7, headY + 1, 'k');
+  paintPixel(grid, 8, headY + 1, 'k');
+  paintPixel(grid, 9, headY + 1, 'k');
+  paintDetailSquare(grid, 8, headY + 2, 'k', DETAIL_SIZE);
+  paintDetailSquare(grid, 9, headY + 2, 'k', DETAIL_SIZE);
+  paintCatchlight(grid, 8, headY + 2, DETAIL_SIZE);
 
   return toStrings(grid);
 }
@@ -269,12 +313,19 @@ function buildMongoose({
   paintShadedRect(grid, groupGrid, 6, torsoY + 5, 10, 2, bodyDark);
   clipCorner(grid, groupGrid, 6, torsoY);
   clipCorner(grid, groupGrid, 15, torsoY);
+  // Waist sash (§4 Phase 5 Step 7), same technique as buildHumanoid's.
+  paintFlatRect(grid, groupGrid, 6, torsoY + 4, 10, 1, accent);
 
-  // Tail — trails rearward (left) and low, tapering toward the tip.
+  // Tail — trails rearward (left) and low, tapering toward the tip. Banded
+  // rings (real mongoose tails are ringed) stamped as their own flat part
+  // per segment so outlineSilhouette gives each a proper black seam,
+  // instead of a single flat unbroken tube (§4 Phase 5 Step 7).
   const tailBase = torsoY + 1;
   paintShadedRect(grid, groupGrid, 3, tailBase, 4, 2, bodyDark);
   paintShadedRect(grid, groupGrid, 0, tailBase + 2, 4, 2, bodyDark);
   paintShadedRect(grid, groupGrid, 0, tailBase + 4, 3, 2, bodyDark);
+  paintFlatRect(grid, groupGrid, 3, tailBase + 1, 4, 1, 'k');
+  paintFlatRect(grid, groupGrid, 0, tailBase + 3, 4, 1, 'k');
 
   // Arms (paws)
   if (armPose === 'idle' || armPose === 'walk') {
@@ -313,9 +364,15 @@ function buildMongoose({
 
   outlineSilhouette(grid, groupGrid);
 
-  paintPixel(grid, 10, headY + 1, 'k');
-  paintPixel(grid, 11, headY + 1, 'k');
+  paintDetailSquare(grid, 10, headY + 1, 'k', DETAIL_SIZE);
+  paintDetailSquare(grid, 11, headY + 1, 'k', DETAIL_SIZE);
+  paintCatchlight(grid, 10, headY + 1, DETAIL_SIZE);
   paintPixel(grid, 17, headY + 2, 'k'); // nose tip
+  // Whiskers — deliberately kept a fixed 1px hairline regardless of
+  // WORLD_SCALE (unlike the eyes above), since a real whisker stays
+  // hair-thin at any resolution.
+  paintPixel(grid, 18, headY + 1, 'w');
+  paintPixel(grid, 18, headY + 2, 'w');
 
   return toStrings(grid);
 }
@@ -353,6 +410,8 @@ function buildNaga({
   clipCorner(grid, groupGrid, 13, headY);
   // Crest marking
   paintFlatRect(grid, groupGrid, 7, headY, 7, 1, accent);
+  // Hood eye-spots — a real cobra-hood marking, stamped post-outline below
+  // alongside the scale glints (§4 Phase 5 Step 7).
 
   // Torso
   const torsoY = headY + 4;
@@ -395,9 +454,25 @@ function buildNaga({
 
   outlineSilhouette(grid, groupGrid);
 
-  // Slit eyes
-  paintPixel(grid, 10, headY + 1, 'k');
-  paintPixel(grid, 12, headY + 1, 'k');
+  // Slit eyes — a horizontal sliver (not paintCatchlight's round highlight;
+  // reptile eyes read better flat) that widens with WORLD_SCALE instead of
+  // staying a fixed 1px dot (§4 Phase 5 Step 7).
+  paintDetailSquare(grid, 10, headY + 1, 'k', DETAIL_SIZE + 1, 1);
+  paintDetailSquare(grid, 12, headY + 1, 'k', DETAIL_SIZE + 1, 1);
+  // Hood eye-spot markings (real cobra-hood pattern).
+  const hoodRamp = getMaterialRamp(bodyColor);
+  paintPixel(grid, 5, headY + 2, hoodRamp.highlight);
+  paintPixel(grid, 16, headY + 2, hoodRamp.highlight);
+  // Scale-glint stipple across the torso — a staggered highlight dot per
+  // "row" of scales instead of one flat shaded rect.
+  paintPixel(grid, 8, torsoY + 1, hoodRamp.highlight);
+  paintPixel(grid, 11, torsoY + 1, hoodRamp.highlight);
+  paintPixel(grid, 14, torsoY + 1, hoodRamp.highlight);
+  paintPixel(grid, 9, torsoY + 3, hoodRamp.highlight);
+  paintPixel(grid, 12, torsoY + 3, hoodRamp.highlight);
+  // Forked tongue flick, just under the head.
+  paintPixel(grid, 9, headY + 3, 'r');
+  paintPixel(grid, 11, headY + 3, 'r');
 
   return toStrings(grid);
 }

@@ -4,7 +4,8 @@ Status: Phases 0-4 done. Phase 5 (WORLD_SCALE migration) Steps 1-6 done and
 **shipped at `WORLD_SCALE = 3`** (768x672, verified via full regression:
 F1 hitbox overlay through combat, HUD, all screens — FPS holds at the 60fps
 cap). Step 7 (hand-refining sprite/tile art to use the tripled pixel budget)
-is now in progress. Tracks the work to take the game's sprite and
+is in progress — Kage, Rikki, and the Snake Army grunt rig done so far.
+Tracks the work to take the game's sprite and
 tile art from its current placeholder/procedural look to something evocative
 of era-authentic 8-bit (NES) or 16-bit (SNES) console art. Nothing in this
 doc changes gameplay code or feel-tuning — it's scoped to `gfx.js`,
@@ -451,6 +452,35 @@ builders proportionally correct at 3x but not yet more detailed (fixed-size
 elements like `clipCorner` notches and `paintPixel` eye/claw dots stay
 literally 1px regardless of `WORLD_SCALE`, by design — see Step 5 above).
 This step is where that changes, roster sprite by sprite.
+
+First pass done: `buildHumanoid` (Kage), `buildMongoose` (Rikki), and
+`buildNaga` (Snake Army grunts — Viper Grunt, Sidewinder, and every other
+regular-grunt palette built on this shared rig). Two new small helpers in
+`sprites.js` make this possible without a full per-builder rewrite:
+`paintDetailSquare(grid, x, y, color, w, h=w)` stamps a small rect anchored
+at the same logical (x, y) `paintPixel` uses, but sized in real pixels via
+a `w`/`h` that can grow past 1x1 (`DETAIL_SIZE = max(1, round(WORLD_SCALE
+/ 2))` — still exactly 1 at `WORLD_SCALE=1`, so no visual change at the
+original resolution); `paintCatchlight` drops a single highlight pixel in
+an eye's corner once it's big enough to hold one. Concretely added: bigger
+eyes with a catchlight (round for Kage/Rikki, a widening horizontal slit
+for the reptilian Naga rig — deliberately no catchlight there, flat reads
+better for a snake), a browline, and a waist sash (same pre-outline
+flat-part trick as the existing headband, so it gets a proper black seam)
+on Kage/Rikki; banded tail rings and whisker marks on Rikki; hood eye-spot
+markings, a scale-glint stipple across the torso, and a forked-tongue
+flick on the Naga rig. Verified via a zoomed offscreen-canvas render
+(`drawSprite` at 10x) of each builder's idle frame, and via the same F1
+hitbox-overlay combat regression used for the WORLD_SCALE bump itself —
+no dimension or hitbox regressions, FPS unaffected.
+
+Not yet touched: `buildConstrictorNaga`, `buildMambaNaga`, `buildFangBoss`
+(bosses/elites — each has its own bespoke torso/armor/tail geometry, so
+they need their own detail pass rather than inheriting `buildNaga`'s), and
+the 36 hand-typed tile/projectile/icon sprites (`scaleTile`'d in Step 5,
+still literal pixel art at whatever resolution they were drawn at — these
+need actual redrawing, not a shared-primitive trick, so lowest priority
+per the original Step 7 note above). Continuing incrementally.
 
 ## Sequencing recommendation
 
