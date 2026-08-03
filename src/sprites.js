@@ -28,6 +28,15 @@ function paintPixel(grid, x, y, color) {
   if (y >= 0 && y < grid.length && x >= 0 && x < grid[0].length) grid[y][x] = color;
 }
 
+// Erases one pixel back to background in both grids — used to round off a
+// painted rect's square corner before outlineSilhouette() runs, so the
+// outline wraps the notch instead of a hard 90-degree corner.
+function clipCorner(grid, groupGrid, x, y) {
+  if (y < 0 || y >= grid.length || x < 0 || x >= grid[0].length) return;
+  grid[y][x] = null;
+  groupGrid[y][x] = null;
+}
+
 // Paints a rect with a flat color, tagging `groupGrid` with the same color
 // as the part's identity — used by outlineSilhouette() to tell a seam
 // between two different parts (inked black) from a shading transition
@@ -98,7 +107,9 @@ function scaleSprite(rows, sx, sy) {
   return out;
 }
 
-// --- Humanoid builder (16x24) ----------------------------------------------
+// --- Humanoid builder (16x24) — Kage only; Rikki and the Snake Army use ---
+// --- buildMongoose()/buildNaga() below so their silhouettes read as the
+// --- actual animals they are rather than recolored humans (Phase 1).
 // legPhase: 0 = together/idle, 1 = left-forward, 2 = together, 3 = right-forward
 // armPose: 'idle' | 'walk' | 'attack1' | 'attack2' | 'attack3' | 'block' | 'grab' | 'cast'
 function buildHumanoid({
@@ -116,15 +127,22 @@ function buildHumanoid({
   const groupGrid = blankGrid(W, H);
 
   const headY = 1 + crouch;
-  // Head
+  // Head — corners clipped after painting for a rounded silhouette instead
+  // of a hard rectangle.
   paintShadedRect(grid, groupGrid, 6, headY, 4, 4, skin);
+  clipCorner(grid, groupGrid, 6, headY);
+  clipCorner(grid, groupGrid, 9, headY);
+  clipCorner(grid, groupGrid, 6, headY + 3);
+  clipCorner(grid, groupGrid, 9, headY + 3);
   // Headband / ears accent
   paintFlatRect(grid, groupGrid, 5, headY, 6, 1, accent);
 
-  // Torso
+  // Torso — top-outer corners clipped for angled (not squared-off) shoulders.
   const torsoY = headY + 4;
   paintShadedRect(grid, groupGrid, 5, torsoY, 6, 6, bodyColor);
   paintShadedRect(grid, groupGrid, 5, torsoY + 4, 6, 2, bodyDark);
+  clipCorner(grid, groupGrid, 5, torsoY);
+  clipCorner(grid, groupGrid, 10, torsoY);
 
   // Arms (relative to torso)
   if (armPose === 'idle' || armPose === 'walk') {
@@ -158,12 +176,189 @@ function buildHumanoid({
 
   paintShadedRect(grid, groupGrid, 5, legY + Math.max(0, leftOffset), 2, legH, bodyDark);
   paintShadedRect(grid, groupGrid, 9, legY + Math.max(0, rightOffset), 2, legH, bodyDark);
+  // Taper each foot's outer-bottom corner instead of a flat block foot.
+  clipCorner(grid, groupGrid, 5, legY + Math.max(0, leftOffset) + legH - 1);
+  clipCorner(grid, groupGrid, 10, legY + Math.max(0, rightOffset) + legH - 1);
 
   outlineSilhouette(grid, groupGrid);
 
   // Eyes, stamped after outlining so they read clearly.
   paintPixel(grid, 7, headY + 2, 'k');
   paintPixel(grid, 8, headY + 2, 'k');
+
+  return toStrings(grid);
+}
+
+// --- Mongoose builder (18x26) — Rikki, a bipedal fighting mongoose --------
+// Same legPhase/armPose contract as buildHumanoid so every existing
+// RIKKI_* call site below is untouched; only the silhouette changes:
+// rounded ears, a protruding snout, an elongated body, and a trailing tail
+// (drawn toward the rear/left — attacks always extend from the right, so
+// this reads as "front" consistently with buildHumanoid/buildNaga).
+function buildMongoose({
+  bodyColor,
+  bodyDark,
+  skin = 's',
+  accent = 'y',
+  legPhase = 0,
+  armPose = 'idle',
+  crouch = 0,
+}) {
+  const W = 18;
+  const H = 26;
+  const grid = blankGrid(W, H);
+  const groupGrid = blankGrid(W, H);
+
+  const earY = 1 + crouch;
+  const headY = earY + 2;
+  // Rounded ears
+  paintShadedRect(grid, groupGrid, 6, earY, 2, 2, skin);
+  paintShadedRect(grid, groupGrid, 10, earY, 2, 2, skin);
+  clipCorner(grid, groupGrid, 6, earY);
+  clipCorner(grid, groupGrid, 11, earY);
+  // Head + protruding snout (front, toward +x)
+  paintShadedRect(grid, groupGrid, 6, headY, 6, 3, skin);
+  paintShadedRect(grid, groupGrid, 12, headY + 1, 3, 2, skin);
+  clipCorner(grid, groupGrid, 6, headY);
+  clipCorner(grid, groupGrid, 11, headY);
+  // Headband
+  paintFlatRect(grid, groupGrid, 6, headY, 6, 1, accent);
+
+  // Elongated torso
+  const torsoY = headY + 3;
+  paintShadedRect(grid, groupGrid, 5, torsoY, 8, 6, bodyColor);
+  paintShadedRect(grid, groupGrid, 5, torsoY + 4, 8, 2, bodyDark);
+  clipCorner(grid, groupGrid, 5, torsoY);
+  clipCorner(grid, groupGrid, 12, torsoY);
+
+  // Tail — trails rearward (left) and low, tapering toward the tip.
+  const tailBase = torsoY + 1;
+  paintShadedRect(grid, groupGrid, 2, tailBase, 3, 2, bodyDark);
+  paintShadedRect(grid, groupGrid, 0, tailBase + 2, 3, 2, bodyDark);
+  paintShadedRect(grid, groupGrid, 0, tailBase + 4, 2, 2, bodyDark);
+
+  // Arms (paws)
+  if (armPose === 'idle' || armPose === 'walk') {
+    const swing = armPose === 'walk' ? (legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0) : 0;
+    paintShadedRect(grid, groupGrid, 3, torsoY + 1 + Math.max(0, swing), 2, 4, bodyColor);
+    paintShadedRect(grid, groupGrid, 13, torsoY + 1 + Math.max(0, -swing), 2, 4, bodyColor);
+  } else if (armPose === 'attack1' || armPose === 'attack2') {
+    paintShadedRect(grid, groupGrid, 3, torsoY + 2, 2, 3, bodyColor);
+    paintShadedRect(grid, groupGrid, 13, torsoY - 1, 5, 2, bodyColor);
+  } else if (armPose === 'attack3') {
+    paintShadedRect(grid, groupGrid, 2, torsoY - 1, 3, 2, bodyColor);
+    paintShadedRect(grid, groupGrid, 13, torsoY - 2, 5, 2, bodyColor);
+  } else if (armPose === 'block') {
+    paintShadedRect(grid, groupGrid, 4, torsoY - 1, 3, 3, bodyColor);
+    paintShadedRect(grid, groupGrid, 11, torsoY - 1, 3, 3, bodyColor);
+  } else if (armPose === 'grab') {
+    paintShadedRect(grid, groupGrid, 3, torsoY + 1, 2, 3, bodyColor);
+    paintShadedRect(grid, groupGrid, 13, torsoY, 4, 2, bodyColor);
+  } else if (armPose === 'cast') {
+    paintShadedRect(grid, groupGrid, 4, torsoY - 2, 2, 4, bodyColor);
+    paintShadedRect(grid, groupGrid, 12, torsoY - 2, 2, 4, bodyColor);
+  }
+
+  // Digitigrade legs
+  const legY = torsoY + 6;
+  const legH = 7 - crouch;
+  let leftOffset = 0;
+  let rightOffset = 0;
+  if (legPhase === 1) { leftOffset = -1; rightOffset = 1; }
+  else if (legPhase === 3) { leftOffset = 1; rightOffset = -1; }
+
+  paintShadedRect(grid, groupGrid, 6, legY + Math.max(0, leftOffset), 2, legH, bodyDark);
+  paintShadedRect(grid, groupGrid, 10, legY + Math.max(0, rightOffset), 2, legH, bodyDark);
+  clipCorner(grid, groupGrid, 6, legY + Math.max(0, leftOffset) + legH - 1);
+  clipCorner(grid, groupGrid, 11, legY + Math.max(0, rightOffset) + legH - 1);
+
+  outlineSilhouette(grid, groupGrid);
+
+  paintPixel(grid, 8, headY + 1, 'k');
+  paintPixel(grid, 9, headY + 1, 'k');
+  paintPixel(grid, 14, headY + 2, 'k'); // nose tip
+
+  return toStrings(grid);
+}
+
+// --- Naga builder (18x26) — the Snake Army, a serpent tail instead of legs
+// Same legPhase/armPose contract as buildHumanoid (arms are kept so attack
+// poses still read), but there is no leg pair at all: legPhase instead
+// drives a side-to-side lean on a tapering three-segment coiled tail, so
+// "walking" reads as a slither rather than a two-legged gait. A flared
+// hood replaces ears/hair for a cobra-derived silhouette shared by the
+// whole Snake Army.
+function buildNaga({
+  bodyColor,
+  bodyDark,
+  skin = 's',
+  accent = 'y',
+  legPhase = 0,
+  armPose = 'idle',
+  crouch = 0,
+}) {
+  const W = 18;
+  const H = 26;
+  const grid = blankGrid(W, H);
+  const groupGrid = blankGrid(W, H);
+
+  const headY = 2 + crouch;
+  // Hood flare (cobra-style), flanking the head
+  paintShadedRect(grid, groupGrid, 3, headY + 1, 3, 2, bodyColor);
+  paintShadedRect(grid, groupGrid, 12, headY + 1, 3, 2, bodyColor);
+  clipCorner(grid, groupGrid, 3, headY + 2);
+  clipCorner(grid, groupGrid, 14, headY + 2);
+  // Head — flat/wide, hooded, no visible neck
+  paintShadedRect(grid, groupGrid, 6, headY, 6, 3, skin);
+  clipCorner(grid, groupGrid, 6, headY);
+  clipCorner(grid, groupGrid, 11, headY);
+  // Crest marking
+  paintFlatRect(grid, groupGrid, 6, headY, 6, 1, accent);
+
+  // Torso
+  const torsoY = headY + 3;
+  paintShadedRect(grid, groupGrid, 5, torsoY, 8, 6, bodyColor);
+  paintShadedRect(grid, groupGrid, 5, torsoY + 4, 8, 2, bodyDark);
+  clipCorner(grid, groupGrid, 5, torsoY);
+  clipCorner(grid, groupGrid, 12, torsoY);
+
+  // Arms
+  if (armPose === 'idle' || armPose === 'walk') {
+    const swing = armPose === 'walk' ? (legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0) : 0;
+    paintShadedRect(grid, groupGrid, 3, torsoY + 1 + Math.max(0, swing), 2, 4, bodyColor);
+    paintShadedRect(grid, groupGrid, 13, torsoY + 1 + Math.max(0, -swing), 2, 4, bodyColor);
+  } else if (armPose === 'attack1' || armPose === 'attack2') {
+    paintShadedRect(grid, groupGrid, 3, torsoY + 2, 2, 3, bodyColor);
+    paintShadedRect(grid, groupGrid, 13, torsoY - 1, 5, 2, bodyColor);
+  } else if (armPose === 'attack3') {
+    paintShadedRect(grid, groupGrid, 2, torsoY - 1, 3, 2, bodyColor);
+    paintShadedRect(grid, groupGrid, 13, torsoY - 2, 5, 2, bodyColor);
+  } else if (armPose === 'block') {
+    paintShadedRect(grid, groupGrid, 4, torsoY - 1, 3, 3, bodyColor);
+    paintShadedRect(grid, groupGrid, 11, torsoY - 1, 3, 3, bodyColor);
+  } else if (armPose === 'grab') {
+    paintShadedRect(grid, groupGrid, 3, torsoY + 1, 2, 3, bodyColor);
+    paintShadedRect(grid, groupGrid, 13, torsoY, 4, 2, bodyColor);
+  } else if (armPose === 'cast') {
+    paintShadedRect(grid, groupGrid, 4, torsoY - 2, 2, 4, bodyColor);
+    paintShadedRect(grid, groupGrid, 12, torsoY - 2, 2, 4, bodyColor);
+  }
+
+  // Coiled tail — no legs. legPhase leans the coil left/right instead of
+  // stepping, so the "walk" cycle reads as an undulating slither.
+  const lean = legPhase === 1 ? -1 : legPhase === 3 ? 1 : 0;
+  const tailY = torsoY + 6 - crouch;
+  paintShadedRect(grid, groupGrid, 6 + lean, tailY, 6, 3, bodyDark);
+  paintShadedRect(grid, groupGrid, 7 - lean, tailY + 3, 4, 3, bodyDark);
+  paintShadedRect(grid, groupGrid, 8 + lean, tailY + 6, 2, 3, bodyDark);
+  clipCorner(grid, groupGrid, 6 + lean, tailY);
+  clipCorner(grid, groupGrid, 11 + lean, tailY);
+
+  outlineSilhouette(grid, groupGrid);
+
+  // Slit eyes
+  paintPixel(grid, 8, headY + 1, 'k');
+  paintPixel(grid, 10, headY + 1, 'k');
 
   return toStrings(grid);
 }
@@ -208,147 +403,147 @@ export const KAGE_CAST = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'ca
 const RIKKI_BODY = { bodyColor: 'n', bodyDark: 'N', skin: 'N', accent: 'w' };
 
 export const RIKKI_IDLE = [
-  buildHumanoid({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle' }),
-  buildHumanoid({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+  buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle' }),
+  buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
 ];
 
 export const RIKKI_WALK = [
-  buildHumanoid({ ...RIKKI_BODY, legPhase: 1, armPose: 'walk' }),
-  buildHumanoid({ ...RIKKI_BODY, legPhase: 2, armPose: 'walk' }),
-  buildHumanoid({ ...RIKKI_BODY, legPhase: 3, armPose: 'walk' }),
-  buildHumanoid({ ...RIKKI_BODY, legPhase: 2, armPose: 'walk' }),
+  buildMongoose({ ...RIKKI_BODY, legPhase: 1, armPose: 'walk' }),
+  buildMongoose({ ...RIKKI_BODY, legPhase: 2, armPose: 'walk' }),
+  buildMongoose({ ...RIKKI_BODY, legPhase: 3, armPose: 'walk' }),
+  buildMongoose({ ...RIKKI_BODY, legPhase: 2, armPose: 'walk' }),
 ];
 
-export const RIKKI_JUMP_RISE = buildHumanoid({ ...RIKKI_BODY, legPhase: 1, armPose: 'idle' });
-export const RIKKI_JUMP_FALL = buildHumanoid({ ...RIKKI_BODY, legPhase: 3, armPose: 'idle' });
-export const RIKKI_LAND = buildHumanoid({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle', crouch: 2 });
+export const RIKKI_JUMP_RISE = buildMongoose({ ...RIKKI_BODY, legPhase: 1, armPose: 'idle' });
+export const RIKKI_JUMP_FALL = buildMongoose({ ...RIKKI_BODY, legPhase: 3, armPose: 'idle' });
+export const RIKKI_LAND = buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle', crouch: 2 });
 
-export const RIKKI_ATTACK1 = buildHumanoid({ ...RIKKI_BODY, legPhase: 1, armPose: 'attack1' });
-export const RIKKI_ATTACK2 = buildHumanoid({ ...RIKKI_BODY, legPhase: 3, armPose: 'attack2' });
-export const RIKKI_ATTACK3 = buildHumanoid({ ...RIKKI_BODY, legPhase: 0, armPose: 'attack3' });
+export const RIKKI_ATTACK1 = buildMongoose({ ...RIKKI_BODY, legPhase: 1, armPose: 'attack1' });
+export const RIKKI_ATTACK2 = buildMongoose({ ...RIKKI_BODY, legPhase: 3, armPose: 'attack2' });
+export const RIKKI_ATTACK3 = buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'attack3' });
 
-export const RIKKI_JUMP_ATTACK = buildHumanoid({ ...RIKKI_BODY, legPhase: 2, armPose: 'attack2' });
-export const RIKKI_DASH = buildHumanoid({ ...RIKKI_BODY, legPhase: 1, armPose: 'idle', crouch: 1 });
-export const RIKKI_DASH_ATTACK = buildHumanoid({ ...RIKKI_BODY, legPhase: 3, armPose: 'attack3', crouch: 1 });
+export const RIKKI_JUMP_ATTACK = buildMongoose({ ...RIKKI_BODY, legPhase: 2, armPose: 'attack2' });
+export const RIKKI_DASH = buildMongoose({ ...RIKKI_BODY, legPhase: 1, armPose: 'idle', crouch: 1 });
+export const RIKKI_DASH_ATTACK = buildMongoose({ ...RIKKI_BODY, legPhase: 3, armPose: 'attack3', crouch: 1 });
 
-export const RIKKI_HURT = buildHumanoid({ ...RIKKI_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
-export const RIKKI_KNOCKDOWN = buildHumanoid({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
-export const RIKKI_GETUP = buildHumanoid({ ...RIKKI_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+export const RIKKI_HURT = buildMongoose({ ...RIKKI_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const RIKKI_KNOCKDOWN = buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const RIKKI_GETUP = buildMongoose({ ...RIKKI_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
-export const RIKKI_GRAB = buildHumanoid({ ...RIKKI_BODY, legPhase: 0, armPose: 'grab' });
-export const RIKKI_CAST = buildHumanoid({ ...RIKKI_BODY, legPhase: 0, armPose: 'cast' });
+export const RIKKI_GRAB = buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'grab' });
+export const RIKKI_CAST = buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'cast' });
 
 // --- Viper Grunt (Snake Army) — 16x24 --------------------------------------
 
 const GRUNT_BODY = { bodyColor: 'g', bodyDark: 'G', skin: 'G', accent: 'y' };
 
 export const GRUNT_IDLE = [
-  buildHumanoid({ ...GRUNT_BODY, legPhase: 0, armPose: 'idle' }),
-  buildHumanoid({ ...GRUNT_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+  buildNaga({ ...GRUNT_BODY, legPhase: 0, armPose: 'idle' }),
+  buildNaga({ ...GRUNT_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
 ];
 
 export const GRUNT_WALK = [
-  buildHumanoid({ ...GRUNT_BODY, legPhase: 1, armPose: 'walk' }),
-  buildHumanoid({ ...GRUNT_BODY, legPhase: 2, armPose: 'walk' }),
-  buildHumanoid({ ...GRUNT_BODY, legPhase: 3, armPose: 'walk' }),
-  buildHumanoid({ ...GRUNT_BODY, legPhase: 2, armPose: 'walk' }),
+  buildNaga({ ...GRUNT_BODY, legPhase: 1, armPose: 'walk' }),
+  buildNaga({ ...GRUNT_BODY, legPhase: 2, armPose: 'walk' }),
+  buildNaga({ ...GRUNT_BODY, legPhase: 3, armPose: 'walk' }),
+  buildNaga({ ...GRUNT_BODY, legPhase: 2, armPose: 'walk' }),
 ];
 
-export const GRUNT_WINDUP = buildHumanoid({ ...GRUNT_BODY, legPhase: 0, armPose: 'block' });
-export const GRUNT_ATTACK = buildHumanoid({ ...GRUNT_BODY, legPhase: 1, armPose: 'attack1' });
-export const GRUNT_HURT = buildHumanoid({ ...GRUNT_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
-export const GRUNT_KNOCKDOWN = buildHumanoid({ ...GRUNT_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
-export const GRUNT_GETUP = buildHumanoid({ ...GRUNT_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+export const GRUNT_WINDUP = buildNaga({ ...GRUNT_BODY, legPhase: 0, armPose: 'block' });
+export const GRUNT_ATTACK = buildNaga({ ...GRUNT_BODY, legPhase: 1, armPose: 'attack1' });
+export const GRUNT_HURT = buildNaga({ ...GRUNT_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const GRUNT_KNOCKDOWN = buildNaga({ ...GRUNT_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const GRUNT_GETUP = buildNaga({ ...GRUNT_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
 // --- Sidewinder (Snake Army) — 16x24, lean and fast ------------------------
 
 const SIDEWINDER_BODY = { bodyColor: 'y', bodyDark: 'o', skin: 'o', accent: 'k' };
 
 export const SIDEWINDER_IDLE = [
-  buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'idle' }),
-  buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+  buildNaga({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'idle' }),
+  buildNaga({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
 ];
 
 export const SIDEWINDER_WALK = [
-  buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 1, armPose: 'walk' }),
-  buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'walk' }),
-  buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 3, armPose: 'walk' }),
-  buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'walk' }),
+  buildNaga({ ...SIDEWINDER_BODY, legPhase: 1, armPose: 'walk' }),
+  buildNaga({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'walk' }),
+  buildNaga({ ...SIDEWINDER_BODY, legPhase: 3, armPose: 'walk' }),
+  buildNaga({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'walk' }),
 ];
 
-export const SIDEWINDER_WINDUP = buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'block', crouch: 1 });
-export const SIDEWINDER_ATTACK = buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 1, armPose: 'attack3' });
-export const SIDEWINDER_HURT = buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
-export const SIDEWINDER_KNOCKDOWN = buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
-export const SIDEWINDER_GETUP = buildHumanoid({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+export const SIDEWINDER_WINDUP = buildNaga({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'block', crouch: 1 });
+export const SIDEWINDER_ATTACK = buildNaga({ ...SIDEWINDER_BODY, legPhase: 1, armPose: 'attack3' });
+export const SIDEWINDER_HURT = buildNaga({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const SIDEWINDER_KNOCKDOWN = buildNaga({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const SIDEWINDER_GETUP = buildNaga({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
 // --- Constrictor (Snake Army) — 16x24, bulky and armored -------------------
 
 const CONSTRICTOR_BODY = { bodyColor: 'd', bodyDark: 'G', skin: 'G', accent: 'l' };
 
 export const CONSTRICTOR_IDLE = [
-  buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle' }),
-  buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+  buildNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle' }),
+  buildNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
 ];
 
 export const CONSTRICTOR_WALK = [
-  buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 1, armPose: 'walk' }),
-  buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'walk' }),
-  buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 3, armPose: 'walk' }),
-  buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'walk' }),
+  buildNaga({ ...CONSTRICTOR_BODY, legPhase: 1, armPose: 'walk' }),
+  buildNaga({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'walk' }),
+  buildNaga({ ...CONSTRICTOR_BODY, legPhase: 3, armPose: 'walk' }),
+  buildNaga({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'walk' }),
 ];
 
-export const CONSTRICTOR_WINDUP = buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'grab' });
-export const CONSTRICTOR_ATTACK = buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 1, armPose: 'attack1' });
-export const CONSTRICTOR_SQUEEZE = buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'grab' });
-export const CONSTRICTOR_HURT = buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
-export const CONSTRICTOR_KNOCKDOWN = buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
-export const CONSTRICTOR_GETUP = buildHumanoid({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+export const CONSTRICTOR_WINDUP = buildNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'grab' });
+export const CONSTRICTOR_ATTACK = buildNaga({ ...CONSTRICTOR_BODY, legPhase: 1, armPose: 'attack1' });
+export const CONSTRICTOR_SQUEEZE = buildNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'grab' });
+export const CONSTRICTOR_HURT = buildNaga({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const CONSTRICTOR_KNOCKDOWN = buildNaga({ ...CONSTRICTOR_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const CONSTRICTOR_GETUP = buildNaga({ ...CONSTRICTOR_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
 // --- Spitting Cobra (Snake Army) — 16x24, hooded ---------------------------
 
 const COBRA_BODY = { bodyColor: 'p', bodyDark: 'G', skin: 'G', accent: 'c' };
 
 export const COBRA_IDLE = [
-  buildHumanoid({ ...COBRA_BODY, legPhase: 0, armPose: 'idle' }),
-  buildHumanoid({ ...COBRA_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+  buildNaga({ ...COBRA_BODY, legPhase: 0, armPose: 'idle' }),
+  buildNaga({ ...COBRA_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
 ];
 
 export const COBRA_WALK = [
-  buildHumanoid({ ...COBRA_BODY, legPhase: 1, armPose: 'walk' }),
-  buildHumanoid({ ...COBRA_BODY, legPhase: 2, armPose: 'walk' }),
-  buildHumanoid({ ...COBRA_BODY, legPhase: 3, armPose: 'walk' }),
-  buildHumanoid({ ...COBRA_BODY, legPhase: 2, armPose: 'walk' }),
+  buildNaga({ ...COBRA_BODY, legPhase: 1, armPose: 'walk' }),
+  buildNaga({ ...COBRA_BODY, legPhase: 2, armPose: 'walk' }),
+  buildNaga({ ...COBRA_BODY, legPhase: 3, armPose: 'walk' }),
+  buildNaga({ ...COBRA_BODY, legPhase: 2, armPose: 'walk' }),
 ];
 
-export const COBRA_WINDUP = buildHumanoid({ ...COBRA_BODY, legPhase: 0, armPose: 'cast' });
-export const COBRA_ATTACK = buildHumanoid({ ...COBRA_BODY, legPhase: 0, armPose: 'cast', crouch: 1 });
-export const COBRA_HURT = buildHumanoid({ ...COBRA_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
-export const COBRA_KNOCKDOWN = buildHumanoid({ ...COBRA_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
-export const COBRA_GETUP = buildHumanoid({ ...COBRA_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+export const COBRA_WINDUP = buildNaga({ ...COBRA_BODY, legPhase: 0, armPose: 'cast' });
+export const COBRA_ATTACK = buildNaga({ ...COBRA_BODY, legPhase: 0, armPose: 'cast', crouch: 1 });
+export const COBRA_HURT = buildNaga({ ...COBRA_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const COBRA_KNOCKDOWN = buildNaga({ ...COBRA_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const COBRA_GETUP = buildNaga({ ...COBRA_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
 // --- Mamba Ninja (Snake Army) — 16x24, mirrors the player's ninja ----------
 
 const MAMBA_BODY = { bodyColor: 'k', bodyDark: 'p', skin: 'G', accent: 'c' };
 
 export const MAMBA_IDLE = [
-  buildHumanoid({ ...MAMBA_BODY, legPhase: 0, armPose: 'idle' }),
-  buildHumanoid({ ...MAMBA_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+  buildNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'idle' }),
+  buildNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
 ];
 
 export const MAMBA_WALK = [
-  buildHumanoid({ ...MAMBA_BODY, legPhase: 1, armPose: 'walk' }),
-  buildHumanoid({ ...MAMBA_BODY, legPhase: 2, armPose: 'walk' }),
-  buildHumanoid({ ...MAMBA_BODY, legPhase: 3, armPose: 'walk' }),
-  buildHumanoid({ ...MAMBA_BODY, legPhase: 2, armPose: 'walk' }),
+  buildNaga({ ...MAMBA_BODY, legPhase: 1, armPose: 'walk' }),
+  buildNaga({ ...MAMBA_BODY, legPhase: 2, armPose: 'walk' }),
+  buildNaga({ ...MAMBA_BODY, legPhase: 3, armPose: 'walk' }),
+  buildNaga({ ...MAMBA_BODY, legPhase: 2, armPose: 'walk' }),
 ];
 
-export const MAMBA_WINDUP = buildHumanoid({ ...MAMBA_BODY, legPhase: 0, armPose: 'block' });
-export const MAMBA_ATTACK = buildHumanoid({ ...MAMBA_BODY, legPhase: 1, armPose: 'attack1' });
-export const MAMBA_BLOCK = buildHumanoid({ ...MAMBA_BODY, legPhase: 0, armPose: 'block', crouch: 1 });
-export const MAMBA_HURT = buildHumanoid({ ...MAMBA_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
-export const MAMBA_KNOCKDOWN = buildHumanoid({ ...MAMBA_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
-export const MAMBA_GETUP = buildHumanoid({ ...MAMBA_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+export const MAMBA_WINDUP = buildNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'block' });
+export const MAMBA_ATTACK = buildNaga({ ...MAMBA_BODY, legPhase: 1, armPose: 'attack1' });
+export const MAMBA_BLOCK = buildNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'block', crouch: 1 });
+export const MAMBA_HURT = buildNaga({ ...MAMBA_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const MAMBA_KNOCKDOWN = buildNaga({ ...MAMBA_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const MAMBA_GETUP = buildNaga({ ...MAMBA_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
 // --- Projectiles — 8x8 (§1.4, Commit 16) -----------------------------------
 
@@ -637,21 +832,21 @@ export const FORTRESS_FLOOR_TILE = [
 const FANG_BODY = { bodyColor: 'd', bodyDark: 'G', skin: 'G', accent: 'r' };
 
 export const FANG_IDLE = [
-  scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 0, armPose: 'idle' }), 2, 2),
-  scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }), 2, 2),
+  scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 0, armPose: 'idle' }), 2, 2),
+  scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }), 2, 2),
 ];
 export const FANG_WALK = [
-  scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 1, armPose: 'walk' }), 2, 2),
-  scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 2, armPose: 'walk' }), 2, 2),
-  scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 3, armPose: 'walk' }), 2, 2),
-  scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 2, armPose: 'walk' }), 2, 2),
+  scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 1, armPose: 'walk' }), 2, 2),
+  scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 2, armPose: 'walk' }), 2, 2),
+  scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 3, armPose: 'walk' }), 2, 2),
+  scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 2, armPose: 'walk' }), 2, 2),
 ];
-export const FANG_TELEGRAPH = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 0, armPose: 'block' }), 2, 2);
-export const FANG_CHARGE = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 1, armPose: 'attack3' }), 2, 2);
-export const FANG_GROUNDPOUND = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 0, armPose: 'attack3', crouch: 2 }), 2, 2);
-export const FANG_HURT = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 2, armPose: 'block', crouch: 1 }), 2, 2);
-export const FANG_KNOCKDOWN = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 0, armPose: 'idle', crouch: 3 }), 2, 2);
-export const FANG_GETUP = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 2, armPose: 'idle', crouch: 2 }), 2, 2);
+export const FANG_TELEGRAPH = scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 0, armPose: 'block' }), 2, 2);
+export const FANG_CHARGE = scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 1, armPose: 'attack3' }), 2, 2);
+export const FANG_GROUNDPOUND = scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 0, armPose: 'attack3', crouch: 2 }), 2, 2);
+export const FANG_HURT = scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 2, armPose: 'block', crouch: 1 }), 2, 2);
+export const FANG_KNOCKDOWN = scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 0, armPose: 'idle', crouch: 3 }), 2, 2);
+export const FANG_GETUP = scaleSprite(buildNaga({ ...FANG_BODY, legPhase: 2, armPose: 'idle', crouch: 2 }), 2, 2);
 
 // --- Twin Vipers (Stage 2 boss) — 16x24, regular-enemy scale (§3 Commit 29)-
 // Deliberately NOT scaled up like the other bosses: the fight is two of
@@ -660,20 +855,20 @@ export const FANG_GETUP = scaleSprite(buildHumanoid({ ...FANG_BODY, legPhase: 2,
 const VIPER_BODY = { bodyColor: 'b', bodyDark: 'k', skin: 'c', accent: 'c' };
 
 export const VIPER_IDLE = [
-  buildHumanoid({ ...VIPER_BODY, legPhase: 0, armPose: 'idle' }),
-  buildHumanoid({ ...VIPER_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
+  buildNaga({ ...VIPER_BODY, legPhase: 0, armPose: 'idle' }),
+  buildNaga({ ...VIPER_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
 ];
 export const VIPER_WALK = [
-  buildHumanoid({ ...VIPER_BODY, legPhase: 1, armPose: 'walk' }),
-  buildHumanoid({ ...VIPER_BODY, legPhase: 2, armPose: 'walk' }),
-  buildHumanoid({ ...VIPER_BODY, legPhase: 3, armPose: 'walk' }),
-  buildHumanoid({ ...VIPER_BODY, legPhase: 2, armPose: 'walk' }),
+  buildNaga({ ...VIPER_BODY, legPhase: 1, armPose: 'walk' }),
+  buildNaga({ ...VIPER_BODY, legPhase: 2, armPose: 'walk' }),
+  buildNaga({ ...VIPER_BODY, legPhase: 3, armPose: 'walk' }),
+  buildNaga({ ...VIPER_BODY, legPhase: 2, armPose: 'walk' }),
 ];
-export const VIPER_WINDUP = buildHumanoid({ ...VIPER_BODY, legPhase: 0, armPose: 'block' });
-export const VIPER_ATTACK = buildHumanoid({ ...VIPER_BODY, legPhase: 1, armPose: 'attack2' });
-export const VIPER_HURT = buildHumanoid({ ...VIPER_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
-export const VIPER_KNOCKDOWN = buildHumanoid({ ...VIPER_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
-export const VIPER_GETUP = buildHumanoid({ ...VIPER_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+export const VIPER_WINDUP = buildNaga({ ...VIPER_BODY, legPhase: 0, armPose: 'block' });
+export const VIPER_ATTACK = buildNaga({ ...VIPER_BODY, legPhase: 1, armPose: 'attack2' });
+export const VIPER_HURT = buildNaga({ ...VIPER_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
+export const VIPER_KNOCKDOWN = buildNaga({ ...VIPER_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
+export const VIPER_GETUP = buildNaga({ ...VIPER_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
 // --- Naga Priestess (Stage 3 boss) — 32x48 (§3 Commit 29) ------------------
 // A pure spellcaster: no melee state at all, just cast poses for her curse
@@ -682,20 +877,20 @@ export const VIPER_GETUP = buildHumanoid({ ...VIPER_BODY, legPhase: 2, armPose: 
 const NAGA_BODY = { bodyColor: 'p', bodyDark: 'k', skin: 'G', accent: 'y' };
 
 export const NAGA_IDLE = [
-  scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 0, armPose: 'cast' }), 2, 2),
-  scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 0, armPose: 'cast', crouch: 1 }), 2, 2),
+  scaleSprite(buildNaga({ ...NAGA_BODY, legPhase: 0, armPose: 'cast' }), 2, 2),
+  scaleSprite(buildNaga({ ...NAGA_BODY, legPhase: 0, armPose: 'cast', crouch: 1 }), 2, 2),
 ];
 export const NAGA_WALK = [
-  scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 1, armPose: 'cast' }), 2, 2),
-  scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 2, armPose: 'cast' }), 2, 2),
-  scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 3, armPose: 'cast' }), 2, 2),
-  scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 2, armPose: 'cast' }), 2, 2),
+  scaleSprite(buildNaga({ ...NAGA_BODY, legPhase: 1, armPose: 'cast' }), 2, 2),
+  scaleSprite(buildNaga({ ...NAGA_BODY, legPhase: 2, armPose: 'cast' }), 2, 2),
+  scaleSprite(buildNaga({ ...NAGA_BODY, legPhase: 3, armPose: 'cast' }), 2, 2),
+  scaleSprite(buildNaga({ ...NAGA_BODY, legPhase: 2, armPose: 'cast' }), 2, 2),
 ];
-export const NAGA_WINDUP = scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 0, armPose: 'cast', crouch: 1 }), 2, 2);
-export const NAGA_ATTACK = scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 0, armPose: 'attack3' }), 2, 2);
-export const NAGA_HURT = scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 2, armPose: 'block', crouch: 1 }), 2, 2);
-export const NAGA_KNOCKDOWN = scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 0, armPose: 'idle', crouch: 3 }), 2, 2);
-export const NAGA_GETUP = scaleSprite(buildHumanoid({ ...NAGA_BODY, legPhase: 2, armPose: 'idle', crouch: 2 }), 2, 2);
+export const NAGA_WINDUP = scaleSprite(buildNaga({ ...NAGA_BODY, legPhase: 0, armPose: 'cast', crouch: 1 }), 2, 2);
+export const NAGA_ATTACK = scaleSprite(buildNaga({ ...NAGA_BODY, legPhase: 0, armPose: 'attack3' }), 2, 2);
+export const NAGA_HURT = scaleSprite(buildNaga({ ...NAGA_BODY, legPhase: 2, armPose: 'block', crouch: 1 }), 2, 2);
+export const NAGA_KNOCKDOWN = scaleSprite(buildNaga({ ...NAGA_BODY, legPhase: 0, armPose: 'idle', crouch: 3 }), 2, 2);
+export const NAGA_GETUP = scaleSprite(buildNaga({ ...NAGA_BODY, legPhase: 2, armPose: 'idle', crouch: 2 }), 2, 2);
 
 // --- General Ouroboros (Stage 4 boss, final) — 32x48 (§3 Commit 29) --------
 // Phase 2 (below 50% HP) unlocks Coil Slam, drawn in a brighter accent color
@@ -705,21 +900,21 @@ const OURO_BODY = { bodyColor: 'r', bodyDark: 'k', skin: 'o', accent: 'o' };
 const OURO_BODY_ENRAGED = { ...OURO_BODY, accent: 'y' };
 
 export const OURO_IDLE = [
-  scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 0, armPose: 'idle' }), 2, 2),
-  scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }), 2, 2),
+  scaleSprite(buildNaga({ ...OURO_BODY, legPhase: 0, armPose: 'idle' }), 2, 2),
+  scaleSprite(buildNaga({ ...OURO_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }), 2, 2),
 ];
 export const OURO_WALK = [
-  scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 1, armPose: 'walk' }), 2, 2),
-  scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 2, armPose: 'walk' }), 2, 2),
-  scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 3, armPose: 'walk' }), 2, 2),
-  scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 2, armPose: 'walk' }), 2, 2),
+  scaleSprite(buildNaga({ ...OURO_BODY, legPhase: 1, armPose: 'walk' }), 2, 2),
+  scaleSprite(buildNaga({ ...OURO_BODY, legPhase: 2, armPose: 'walk' }), 2, 2),
+  scaleSprite(buildNaga({ ...OURO_BODY, legPhase: 3, armPose: 'walk' }), 2, 2),
+  scaleSprite(buildNaga({ ...OURO_BODY, legPhase: 2, armPose: 'walk' }), 2, 2),
 ];
-export const OURO_TELEGRAPH = scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 0, armPose: 'block' }), 2, 2);
-export const OURO_ATTACK = scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 1, armPose: 'attack3' }), 2, 2);
-export const OURO_COILSLAM = scaleSprite(buildHumanoid({ ...OURO_BODY_ENRAGED, legPhase: 0, armPose: 'attack3', crouch: 2 }), 2, 2);
-export const OURO_HURT = scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 2, armPose: 'block', crouch: 1 }), 2, 2);
-export const OURO_KNOCKDOWN = scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 0, armPose: 'idle', crouch: 3 }), 2, 2);
-export const OURO_GETUP = scaleSprite(buildHumanoid({ ...OURO_BODY, legPhase: 2, armPose: 'idle', crouch: 2 }), 2, 2);
+export const OURO_TELEGRAPH = scaleSprite(buildNaga({ ...OURO_BODY, legPhase: 0, armPose: 'block' }), 2, 2);
+export const OURO_ATTACK = scaleSprite(buildNaga({ ...OURO_BODY, legPhase: 1, armPose: 'attack3' }), 2, 2);
+export const OURO_COILSLAM = scaleSprite(buildNaga({ ...OURO_BODY_ENRAGED, legPhase: 0, armPose: 'attack3', crouch: 2 }), 2, 2);
+export const OURO_HURT = scaleSprite(buildNaga({ ...OURO_BODY, legPhase: 2, armPose: 'block', crouch: 1 }), 2, 2);
+export const OURO_KNOCKDOWN = scaleSprite(buildNaga({ ...OURO_BODY, legPhase: 0, armPose: 'idle', crouch: 3 }), 2, 2);
+export const OURO_GETUP = scaleSprite(buildNaga({ ...OURO_BODY, legPhase: 2, armPose: 'idle', crouch: 2 }), 2, 2);
 
 // --- Breakables and pickups (§3 Commit 23) ----------------------------------
 

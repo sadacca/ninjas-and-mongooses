@@ -1,6 +1,6 @@
 # Graphics Enhancement Plan — 8-bit/16-bit Visual Target
 
-Status: Phase 0 done. Tracks the work to take the game's sprite and
+Status: Phases 0-1 done. Tracks the work to take the game's sprite and
 tile art from its current placeholder/procedural look to something evocative
 of era-authentic 8-bit (NES) or 16-bit (SNES) console art. Nothing in this
 doc changes gameplay code or feel-tuning — it's scoped to `gfx.js`,
@@ -71,17 +71,44 @@ require the later phases to land first.
   boss) improves in a single pass, with no new authoring workflow and no
   changes to exported sprite names/shapes consumed elsewhere.
 
-### Phase 1 — Hero character silhouettes
+### Phase 1 — Hero character silhouettes — DONE
 **LOE: M (a few sessions per character; ~12-15 frames x 2 characters).**
 
-- Replace `buildHumanoid()`'s rectangle body parts with hand-tuned pixel
-  shapes (rounded heads, angled shoulders, tapered limbs) for Kage and
-  Rikki specifically — the two sprites the camera holds on longest.
-- Extend the walk cycle from 4 to 6-8 frames for smoother motion at 60fps.
-- Leave the Snake Army grunt tiers (`viperGrunt`, `sidewinder`, etc.) on
-  the procedural rectangle rig — low value-per-effort since players rarely
-  scrutinize fodder enemies.
-- Payoff: the two most-seen sprites stop reading as "block people."
+Delivered, expanded beyond the original scope: species-accurate rigs, not
+just refined rectangles. Rikki and the whole Snake Army were recolored
+humanoids before this pass — "block people" in fur/scale-colored paint —
+which undercut the game's own premise.
+
+- `buildHumanoid()` (Kage only, 16x24): rounded head corners, angled
+  shoulders, and tapered feet via corner-clipping before
+  `outlineSilhouette()` runs.
+- New `buildMongoose()` (Rikki, 18x26): rounded ears, a protruding snout,
+  an elongated torso, digitigrade legs, and a trailing tail — a genuine
+  animal silhouette, not a recolored Kage.
+- New `buildNaga()` (the whole Snake Army — `viperGrunt`, `sidewinder`,
+  `constrictor`, `spittingCobra`, `mambaNinja`, and bosses Fang, Twin
+  Vipers, Naga Priestess, General Ouroboros — 18x26, bosses scaled 2x to
+  36x52): a flared cobra hood instead of hair/ears, and no leg pair at
+  all — `legPhase` leans a tapering three-segment coiled tail left/right
+  instead of stepping, so "walking" reads as a slither.
+- Rikki and the Snake Army's hitbox/canvas grew from 16x24 to 18x26
+  (bosses 36x52, up from 32x48; Twin Vipers 18x26, up from 16x24) so the
+  animalistic cast reads as physically bulkier next to Kage's unchanged
+  16x24 frame — a genuine size tell between the humanoid ninja and
+  everything animal-coded, not just a palette difference. Verified this
+  doesn't desync floor contact: `drawSprite`'s anchor
+  (`pos.x - e.w/2, pos.y - e.h`) is keyed off the entity's hitbox, and the
+  new canvas sizes were kept equal to the new hitbox sizes, same as the
+  original 16x24 pairing.
+- Deferred: extending the walk cycle from 4 to 6-8 frames. At this pixel
+  scale (2px-wide limbs, +/-1px offsets) the existing 4-frame cycle
+  already exhausts the meaningfully distinct leg positions; more frames
+  would mostly repeat the same 3 poses. Worth revisiting only if the
+  characters' overall resolution grows.
+- Payoff: Kage, Rikki, and the Snake Army are now silhouette-distinguishable
+  from across the room, not just by color — species reads at a glance, and
+  size does real work signaling "animal" vs. "human" instead of just being
+  set dressing.
 
 ### Phase 2 — Boss & mid-tier enemy silhouettes
 **LOE: M.**
