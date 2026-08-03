@@ -7,6 +7,7 @@
 
 import { FEEL, KNOCKBACK, PHYSICS } from './data.js';
 import * as audio from './audio.js';
+import { spawnImpactSparks } from './particles.js';
 
 function rangesOverlap(aMin, aMax, bMin, bMax) {
   return aMin < bMax && bMin < aMax;
@@ -95,6 +96,7 @@ export function applyHit(target, attacker, damage, { finisher = false } = {}) {
 
   target.takeDamage(damage);
   audio.sfxHitConnect();
+  spawnImpactSparks(target.x, target.y, target.z);
 
   const hitstop = finisher ? FEEL.HITSTOP_FINISHER_FRAMES : FEEL.HITSTOP_NORMAL_FRAMES;
   target.hitstopTimer = hitstop;

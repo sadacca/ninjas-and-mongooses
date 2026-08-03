@@ -7,6 +7,7 @@ import { CHARACTERS, PHYSICS, PLAYER_MOVEMENT, FEEL, ATTACK, SPECIAL_MOVES, GRAB
 import { isDown, justPressed, isBuffered, consumeBuffered } from './input.js';
 import { getAttackHitbox, getHurtbox, boxesOverlap, requestShake, requestFlash } from './combat.js';
 import * as audio from './audio.js';
+import { spawnDust } from './particles.js';
 import {
   KAGE_IDLE, KAGE_WALK, KAGE_JUMP_RISE, KAGE_JUMP_FALL, KAGE_LAND,
   KAGE_ATTACK1, KAGE_ATTACK2, KAGE_ATTACK3, KAGE_JUMP_ATTACK,
@@ -454,6 +455,18 @@ export class Player extends Entity {
     }
     if (!this.knockedDown && this.hurtTimer <= 0) this.resolveLanding();
     this.advanceAnimation();
+
+    // Dust puffs while walking (§3 Commit 31), throttled so it reads as a
+    // rhythmic footstep effect rather than a constant cloud.
+    if (this.state === 'walk' && !this.airborne) {
+      this.walkDustTimer = (this.walkDustTimer ?? 0) - 1;
+      if (this.walkDustTimer <= 0) {
+        spawnDust(this.x, this.z, 1);
+        this.walkDustTimer = 12;
+      }
+    } else {
+      this.walkDustTimer = 0;
+    }
   }
 
   respawn() {
@@ -692,6 +705,7 @@ export class Player extends Entity {
     }
     if (this.airborne && this.y <= 0) {
       audio.sfxLand();
+      spawnDust(this.x, this.z, 4);
       this.airborne = false;
       this.landRecoveryTimer = PLAYER_MOVEMENT.LAND_RECOVERY_FRAMES;
       this.state = 'land';

@@ -21,6 +21,7 @@ import {
   drawStageClear, drawGameOver, drawVictory, CONTINUE_SECONDS, MAX_CONTINUES, STAGE_CLEAR_FRAMES,
 } from './scenes.js';
 import { topHighScore, recordHighScore } from './scores.js';
+import { tickParticles, drawParticles, tickAmbientParticles, drawAmbientParticles, spawnDefeatPoof } from './particles.js';
 
 // Browser autoplay policy: the AudioContext can only start after a user
 // gesture. Fires once, whichever comes first (§3 Commit 26).
@@ -196,12 +197,14 @@ function resolveCombat() {
       const damage = attacker.currentAttackDamage();
       applyHit(target, attacker, damage, { finisher: !!attacker.attackKnocksDown });
       const killedEnemy = target instanceof Enemy && !target.alive;
-      if (killedEnemy) audio.sfxEnemyDeath();
+      if (killedEnemy) {
+        audio.sfxEnemyDeath();
+        spawnDefeatPoof(target.x, target.y, target.z);
+      }
       // Super meter fills 1% per point of damage dealt (§3 Commit 19).
       if (attacker instanceof Player) {
         attacker.superMeter = Math.min(SUPER.METER_MAX, attacker.superMeter + damage);
         registerComboHit(attacker); // §2.9 combo counter, shown in the HUD
-        console.log('DEBUG player hit', { killedEnemy, targetAlive: target.alive, points: target.points, mult: getComboMultiplier(attacker), scoreBefore: attacker.score });
         // Score for damage (§3 Commit 30): a kill awards the enemy's point
         // value, scaled by whatever combo tier this hit just reached.
         if (killedEnemy) attacker.score += target.points * getComboMultiplier(attacker);
@@ -523,6 +526,8 @@ function updateGameplayScene(dt) {
   }
 
   stageFrameTimer++;
+  tickParticles();
+  tickAmbientParticles(stage.name);
   const grabCandidates = entities.filter((e) => !(e instanceof Player)); // friendly fire off: never grab a teammate
   for (const e of entities) {
     if (e instanceof Player) e.setGrabCandidates(grabCandidates);
@@ -659,6 +664,7 @@ function drawBossHealthBar(bossGroup) {
 // on top of a frozen fight (Paused/Stage Clear/Game Over/Victory).
 function renderGameplayWorld() {
   drawStage(ctx, stage, camera.x, SCREEN.W, SCREEN.H);
+  drawAmbientParticles(ctx); // background atmosphere, behind everything (§3 Commit 31)
 
   // Floor band guide.
   ctx.strokeStyle = '#404058';
@@ -674,6 +680,8 @@ function renderGameplayWorld() {
       drawSprite(ctx, e.getSprite(), pos.x - e.w / 2, pos.y - e.h, flip);
     }
   }
+
+  drawParticles(ctx, camera, FLOOR.TOP); // impact sparks, dust, defeat poofs
 
   if (debugBoxes) {
     for (const e of entities) {
