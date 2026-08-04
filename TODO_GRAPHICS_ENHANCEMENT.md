@@ -4,7 +4,11 @@ Status: Phases 0-4 done. Phase 5 (WORLD_SCALE migration) Steps 1-6 done and
 **shipped at `WORLD_SCALE = 3`** (768x672, verified via full regression:
 F1 hitbox overlay through combat, HUD, all screens — FPS holds at the 60fps
 cap). Step 7 (hand-refining sprite/tile art to use the tripled pixel budget)
-is in progress — Kage, Rikki, and the Snake Army grunt rig done so far.
+landed a first pass (Kage, Rikki, the Snake Army grunt rig); its remaining
+scope (Constrictor/Mamba/Fang, the 36 hand-typed tile/projectile sprites) is
+superseded by Phase 6 below, which targets the same builders with a bigger
+set of primitives. Phase 6 (reference-parity anatomy pass) is scoped and
+prototyped, not yet landed in `sprites.js` — see its own status line.
 Tracks the work to take the game's sprite and
 tile art from its current placeholder/procedural look to something evocative
 of era-authentic 8-bit (NES) or 16-bit (SNES) console art. Nothing in this
@@ -480,7 +484,171 @@ they need their own detail pass rather than inheriting `buildNaga`'s), and
 the 36 hand-typed tile/projectile/icon sprites (`scaleTile`'d in Step 5,
 still literal pixel art at whatever resolution they were drawn at — these
 need actual redrawing, not a shared-primitive trick, so lowest priority
-per the original Step 7 note above). Continuing incrementally.
+per the original Step 7 note above). Superseded by Phase 6 below rather
+than continued as further Step 7 sub-passes — Phase 6 covers the same
+remaining builders with a larger primitive set motivated by an explicit
+reference target (see Phase 6's own opening).
+
+### Phase 6 — Reference-parity anatomy pass
+**LOE: L overall, split into independently-shippable steps like Phase 5 —
+6a is genuinely risk-free (additive primitives, no call sites touched); 6b
+is scoped and prototyped outside the codebase but not yet landed; 6c-6f are
+scoped, not started.**
+
+**Where this comes from.** Prompted by two reference sprite sheets (a
+'Kaze' ninja and a 'Mongo' mongoose, hand/AI-authored, provided as the
+visual target) that read noticeably richer than the current roster despite
+similar canvas real estate — curved silhouettes, segmented limbs with
+visible joints, an off-axis sheathed sword, cloth wraps and knots, and a
+finer shading gradient. The gap isn't pixel budget (Phase 5 already
+tripled that) — it's that every builder still routes exclusively through
+`paintShadedRect`/`paintFlatRect`/`clipCorner`/`paintPixel`, four
+primitives that can only ever produce axis-aligned rectangles with a
+single-pixel bevel and a single-pixel corner notch. Rounder heads, bent
+elbows, and a diagonal sword are structurally impossible through those
+four alone, no matter how many times Step 7's kind of pass is repeated.
+Phase 6 adds the primitives that make them possible, then applies them
+across the roster the same builder-by-builder way Phase 5 Step 7 did.
+
+**Non-goal, stated up front (matches the doc's own Non-goals section
+below):** this stays inside the procedural string-grid/canvas-builder
+pipeline. No hand-authored per-frame PNGs, no sprite-sheet importer, no
+new asset pipeline — every character keeps being generated at runtime from
+a parametrized builder function, exactly as today. See "What this phase
+can't close" at the end for the specific gaps that fall out of that choice.
+
+**Prototype validation, done ahead of the code landing.** Before scoping
+6b's exact diffs, a standalone port of `buildHumanoid()` plus a new
+`buildHumanoidV2()` was built and rendered (idle/walk/attack1, light and
+dark theme, screenshot-verified via headless Chromium) at the exact same
+18x26 logical canvas Kage ships at today — same budget, new primitives,
+directly comparable side-by-side. Confirms the direction works before
+touching `sprites.js`: a visibly rounder head/shoulders, a legible
+sheathed-sword silhouette across the back, a chest-wrap line, a belt-knot
+bump, and a tabi boot color-break, all within the current hitbox-locked
+canvas size. The steps below are that prototype's primitives, promoted
+into the shipping builders one at a time.
+
+**6a — New paint primitives.** **LOE: S.** Additive only —
+`sprites.js`/`gfx.js`, no existing builder call sites touched, so this
+step alone changes zero pixels in-game (same category as Phase 0's ramp
+work: infrastructure, not art).
+- `paintDiagonal(grid, groupGrid, x0, y0, x1, y1, thickness, color, group)`
+  — a Bresenham stroke in scaled-pixel space, tagged into `groupGrid` like
+  any other part so `outlineSilhouette()` gives it a proper edge. Unlocks
+  anything off-axis: sheathed weapons, straps, bent limb segments.
+- `paintShadedRect2()` — the existing single-pixel bevel stays the
+  fallback for small parts; once a part clears roughly 9 real pixels on a
+  side, add a second inset ring (a mid-tone between shadow/base and
+  base/highlight) so bigger parts (torso, head, boss limbs) read rounder
+  without changing their footprint.
+- `roundCorner(grid, groupGrid, x, y, corner)` — a 3-pixel diagonal notch
+  (the corner pixel plus its two neighbors) in place of `clipCorner`'s
+  single-pixel notch, for a visibly curved edge at `WORLD_SCALE=3` instead
+  of a single chamfered pixel.
+- A segmented-limb helper — upper segment, lower segment offset by a
+  small "bend" delta, and a hand/paw/claw tip as its own part — replacing
+  today's one rigid arm/leg rect per limb.
+- Payoff: every downstream builder (6b-6d) becomes "call the new
+  primitive with these coordinates," not "invent the technique," exactly
+  the leverage Phase 0's ramp work gave Phase 1.
+
+**6b — Kage anatomical upgrade.** **LOE: M.** `sprites.js` —
+`buildHumanoid()`. Promotes the prototype above from standalone demo into
+the real builder:
+- Segmented arms (upper arm, forearm, gloved hand) and legs (thigh, shin,
+  tabi-boot color-break with a rounded toe) in place of one rect per limb.
+- A sheathed sword across the back in idle/walk (diagonal, pre-outline so
+  it silhouettes correctly against the torso), swinging forward into the
+  strike on attack frames.
+- A chest-wrap diagonal accent, a belt-knot bump (a true silhouette
+  extension, not a flat recolor — same technique as the existing waist
+  sash but painted as its own small part before outlining), and 2-step
+  rounded corners on head/torso/hips via `roundCorner`.
+- Bigger eyes with a catchlight and a browline, stamped post-outline —
+  same "detail after the silhouette is inked" trick `paintDetailSquare`/
+  `paintCatchlight` already use for the current eyes.
+- Payoff: the character players spend 100% of their screen time as —
+  idle, walk, and all three attacks — reads noticeably closer to the
+  reference sheet's richness, at the exact same canvas size and hitbox as
+  today (no Phase 5 rework implied; this is pure content inside the
+  existing 18x26/54x78 budget).
+
+**6c — Rikki + Snake Army upgrade.** **LOE: M.** `sprites.js` —
+`buildMongoose()`, `buildNaga()`. Same 6a primitives, species-appropriate
+rather than a copy-paste of 6b:
+- Rikki: segmented paw detail on the arms/legs and a scarf knot (matching
+  the Mongo reference's neck scarf) in place of a sword — species reads
+  in what fills the "prop" slot 6b uses for the sword, not just recolor.
+- Naga rig: scale-texture dual-band shading (`paintShadedRect2`) across
+  the torso/tail, and a subtler jaw-line detail alongside the existing
+  hood eye-spots and forked-tongue flick from Phase 5 Step 7.
+- Tail rings, whiskers, and the slit-pupil eyes already shipped in Step 7
+  carry over unchanged — this step adds to that pass, doesn't replace it.
+- Payoff: closes the same gap for every grunt built on the two shared
+  rigs (Viper Grunt, Sidewinder, Spitting Cobra, plus Rikki herself) in
+  one pass each, not per-enemy.
+
+**6d — Boss & elite detail pass.** **LOE: M.** `sprites.js` —
+`buildConstrictorNaga()`, `buildMambaNaga()`, `buildFangBoss()`. The three
+bespoke builders Step 7 explicitly deferred (each has its own hand-tuned
+torso/armor/tail geometry rather than inheriting `buildNaga()`, so they
+need their own pass, same as Phase 2 originally treated them):
+- Constrictor: an armor-plate bevel via `paintShadedRect2` instead of the
+  current flat light-grey band.
+- Mamba Ninja: a segmented mask-and-blade rig mirroring 6b's Kage work,
+  since Mamba's whole design intent is "mirrors the player's own ninja."
+- Fang: clawed, segmented limbs at its native 44x60 boss canvas — the
+  scale where a rigid single-rect arm reads worst.
+- Payoff: the fights with the most screen-time investment (boss arena,
+  mid-tier enemy locks) get the same anatomical upgrade as the hero cast,
+  instead of being the last "block people" left in the roster.
+
+**6e — Attack-frame density (optional).** **LOE: S-M.** `sprites.js`
+exports, plus the `localFrame`-driven frame-selection pattern Phase 2
+already shipped for Constrictor/Mamba (`enemy.js`'s `doAttack()`). Only
+worth doing if 6a-6d's static-pose richness isn't enough on its own once
+seen in motion:
+- A motion-trail "whoosh" frame on Kage's sword swing and a wind-up frame
+  on the shuriken throw, matching the reference sheet's own explicit extra
+  frames for exactly those two moves.
+- No new animation architecture — reuses the multi-frame array + active-
+  window frame-pick pattern already proven in Phase 2 and Phase 4
+  (`SHURIKEN_SPIN`, `VENOM_GLOB_WOBBLE`).
+- Payoff: the two attacks players see most often gain a sense of motion
+  matching the reference, without a blanket frame-count increase across
+  parts of the roster that don't need it.
+
+**6f — Verification pass.** **LOE: XS.** Same discipline every prior
+phase held itself to, not a new technique: a zoomed offscreen-canvas
+render of each builder's full pose set (the standalone-prototype pattern
+used to validate 6b before scoping it, made a standing script instead of
+a one-off), then a full F1 hitbox-overlay combat regression. Every 6a-6e
+change stays inside the canvas sizes Phase 5 already locked in, so
+hitboxes/dimensions are expected to be untouched throughout — this step
+confirms that expectation rather than assuming it, the same way Phase 5
+Step 6 caught two spawn-position bugs by actually checking instead of
+assuming a "pure scaling" change was risk-free.
+
+**What this phase can't close.** Even after 6a-6f, three gaps stay open,
+and closing them would mean leaving the procedural pipeline entirely:
+- **True foreshortening.** Reference jump-apex/lunge frames show real
+  perspective (a bent knee reading closer to camera). Rect-stacking can
+  fake a lean via coordinate offsets, but not actual foreshortening.
+- **Per-frame hand-tuning.** Every reference frame was individually
+  adjusted by an artist. The procedural rig shares one head/torso shape
+  across every pose of a character — consistent, but not individually
+  optimized the way a human artist nudges each frame.
+- **Freeform muscle/fabric linework.** Shading bands suggest volume, but
+  organic muscle definition and cloth-fold linework is drawn, not stacked
+  from rects — the one gap here that's structural, not a matter of adding
+  more primitives.
+
+Closing these fully means hand- or AI-authoring key frames directly —
+which is sprite-based animation, the thing this phase (and the roadmap
+overall) is deliberately staying out of. Phase 6 is the honest ceiling of
+staying procedural, not a claim of pixel-for-pixel parity with the
+reference sheets.
 
 ## Sequencing recommendation
 
@@ -490,10 +658,19 @@ committing to hand-authored silhouette work), then Phase 1 (hero +
 species-accurate animal/serpent rigs), then the remaining med/low-LOE
 phases in ascending order — Phase 4 (juice/FX), Phase 3 (environment art),
 Phase 2 (boss/mid-tier silhouettes) — each verified and committed
-independently before starting the next. Phase 5 is now underway as a
-step-by-step migration (Step 1 shipped, Steps 2-6 scoped above) rather
-than a single all-at-once rescale — each step is independently safe to
-land at `WORLD_SCALE = 1` and reviewable before the next one starts.
+independently before starting the next. Phase 5 shipped the same way, as
+a step-by-step migration (Steps 1-6 done, `WORLD_SCALE=3` shipped) rather
+than a single all-at-once rescale.
+
+Phase 6 follows the same "foundation, then hero, then the rest" order
+Phase 0->1 set: 6a (primitives) first since everything else depends on
+it and it changes nothing visible on its own, then 6b (Kage) alone as the
+proof — already prototyped and screenshot-verified outside the repo — so
+the direction is confirmed on one character before 6c/6d spend the same
+effort across the other seven builders, then 6f's regression pass after
+every builder change, matching every prior phase's own verification bar.
+6e is explicitly optional and sequenced last: worth doing only if 6a-6d's
+static-pose richness turns out not to be enough once seen in motion.
 
 ## Non-goals
 
