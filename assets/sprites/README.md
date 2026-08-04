@@ -169,22 +169,53 @@ since it alternates with skin/highlight pixels as y changes). Cross-check
 scan output against the actual image before trusting it; the checkerboard
 in this style of sheet is noisy enough that it isn't fully automatic.
 
-Worked example — this is the actual command that produced `kage.png`'s
-idle (3 frames) and walk (6 frames) rows from the reference sheet:
+Worked example — this is the actual command that produced the current
+`kage.png`, all 9 rows (idle, walk, jumpRise, jumpFall, land, attack1-3,
+cast) from the reference sheet in one pass:
 
 ```
 python3 tools/ingest-reference-sheet.py \
   --source assets/sprites/reference/kage-ninja-reference-sheet.png \
   --out assets/sprites/kage.png \
   --cell 54x78 \
+  --scale-rows idle,walk \
   --row "idle:99,195:15,176,344,511" \
-  --row "walk:222,316:15,93,176,259,344,426,511"
+  --row "walk:222,316:15,93,176,259,344,426,511" \
+  --row "jumpRise:222,316:699,806" \
+  --row "jumpFall:222,316:806,905" \
+  --row "land:222,316:905,1008" \
+  --row "attack1:346,447:15,136" \
+  --row "attack2:346,447:136,255" \
+  --row "attack3:346,447:255,375" \
+  --row "cast:449,555:648,768"
 ```
 
 Each `--row` is `"name:y0,y1:x0,x1,...,xN"` — the row's y-span in the
-source, then N+1 x-boundaries delimiting N frames. The script prints ready
--to-paste `manifest.json` entries (minus the `<entity>.` key prefix) after
-saving the sheet.
+source, then N+1 x-boundaries delimiting N frames; a row with 2 x-values
+(one frame) is how a single-pose animation like `jumpRise` gets pulled from
+a multi-pose source section (Kage's reference sheet has 5 JUMPING frames;
+only one — the most airborne-looking pose — is used here). The script
+prints ready-to-paste `manifest.json` entries (minus the `<entity>.` key
+prefix) after saving the sheet.
+
+**`--scale-rows idle,walk`** locks the shared scale factor to those two
+rows instead of recomputing it across every row given. This matters once a
+sheet has both idle/walk (already shipped, established scale) and newly
+-added poses like a stretched mid-air jump or a lunging attack — those
+often have a much larger trimmed bounding box than a standing/walking
+pose, and without `--scale-rows` the script would shrink *everything*,
+including idle and walk, to fit the new outlier pose, silently resizing
+animations already in production. `assets/sprites/kage.png` and `rikki.png`
+were both regenerated this way — verified byte-identical on their idle/walk
+cells against the previously-shipped version before committing.
+
+A single-pose animation slot (`KAGE_ATTACK1`, `KAGE_JUMP_RISE`, etc.) is a
+bare sprite in `sprites.js`, not an array — `player.js`'s `SPRITE_SETS`
+wraps each into a 1-element array itself for its own animation-cycling
+code. Wire these through `resolveFrame()` (singular, also exported from
+`src/assets.js`), not `resolveFrames()` — see the comment above
+`resolveFrame()` in `assets.js` for why the plural version isn't safe to
+use directly for a single-pose slot.
 
 Requires Pillow (`pip install pillow`) — an art-authoring-time-only
 dependency. Nothing the game ships or runs uses Python; this script's only

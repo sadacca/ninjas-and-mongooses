@@ -20,6 +20,41 @@
       { "col": 5, "row": 1 }
     ]
   },
+  "kage.jumpRise": {
+    "sheet": "assets/sprites/kage.png",
+    "cell": { "w": 54, "h": 78 },
+    "frames": [{ "col": 0, "row": 2 }]
+  },
+  "kage.jumpFall": {
+    "sheet": "assets/sprites/kage.png",
+    "cell": { "w": 54, "h": 78 },
+    "frames": [{ "col": 0, "row": 3 }]
+  },
+  "kage.land": {
+    "sheet": "assets/sprites/kage.png",
+    "cell": { "w": 54, "h": 78 },
+    "frames": [{ "col": 0, "row": 4 }]
+  },
+  "kage.attack1": {
+    "sheet": "assets/sprites/kage.png",
+    "cell": { "w": 54, "h": 78 },
+    "frames": [{ "col": 0, "row": 5 }]
+  },
+  "kage.attack2": {
+    "sheet": "assets/sprites/kage.png",
+    "cell": { "w": 54, "h": 78 },
+    "frames": [{ "col": 0, "row": 6 }]
+  },
+  "kage.attack3": {
+    "sheet": "assets/sprites/kage.png",
+    "cell": { "w": 54, "h": 78 },
+    "frames": [{ "col": 0, "row": 7 }]
+  },
+  "kage.cast": {
+    "sheet": "assets/sprites/kage.png",
+    "cell": { "w": 54, "h": 78 },
+    "frames": [{ "col": 0, "row": 8 }]
+  },
   "rikki.idle": {
     "sheet": "assets/sprites/rikki.png",
     "cell": { "w": 66, "h": 90 },
@@ -41,5 +76,35 @@
       { "col": 4, "row": 1 },
       { "col": 5, "row": 1 }
     ]
+  },
+  "rikki.jumpRise": {
+    "sheet": "assets/sprites/rikki.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 2 }]
+  },
+  "rikki.jumpFall": {
+    "sheet": "assets/sprites/rikki.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 3 }]
+  },
+  "rikki.land": {
+    "sheet": "assets/sprites/rikki.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 4 }]
+  },
+  "rikki.attack1": {
+    "sheet": "assets/sprites/rikki.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 5 }]
+  },
+  "rikki.attack2": {
+    "sheet": "assets/sprites/rikki.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 6 }]
+  },
+  "rikki.attack3": {
+    "sheet": "assets/sprites/rikki.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 7 }]
   }
 }

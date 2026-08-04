@@ -3,7 +3,7 @@
 
 import { getMaterialRamp } from './gfx.js';
 import { WORLD_SCALE } from './data.js';
-import { resolveFrames } from './assets.js';
+import { resolveFrames, resolveFrame } from './assets.js';
 //
 // Humanoid frames below are built procedurally from rectangle "parts" rather
 // than typed pixel-by-pixel: paintRect() stamps parts into a color grid,
@@ -728,13 +728,13 @@ export const KAGE_WALK = resolveFrames('kage.walk', KAGE_FRAME_SIZE, () => [
   buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'walk' }),
 ]);
 
-export const KAGE_JUMP_RISE = buildHumanoid({ ...KAGE_BODY, legPhase: 1, armPose: 'idle' });
-export const KAGE_JUMP_FALL = buildHumanoid({ ...KAGE_BODY, legPhase: 3, armPose: 'idle' });
-export const KAGE_LAND = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'idle', crouch: 2 });
+export const KAGE_JUMP_RISE = resolveFrame('kage.jumpRise', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 1, armPose: 'idle' }));
+export const KAGE_JUMP_FALL = resolveFrame('kage.jumpFall', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 3, armPose: 'idle' }));
+export const KAGE_LAND = resolveFrame('kage.land', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'idle', crouch: 2 }));
 
-export const KAGE_ATTACK1 = buildHumanoid({ ...KAGE_BODY, legPhase: 1, armPose: 'attack1' });
-export const KAGE_ATTACK2 = buildHumanoid({ ...KAGE_BODY, legPhase: 3, armPose: 'attack2' });
-export const KAGE_ATTACK3 = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'attack3' });
+export const KAGE_ATTACK1 = resolveFrame('kage.attack1', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 1, armPose: 'attack1' }));
+export const KAGE_ATTACK2 = resolveFrame('kage.attack2', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 3, armPose: 'attack2' }));
+export const KAGE_ATTACK3 = resolveFrame('kage.attack3', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'attack3' }));
 
 export const KAGE_JUMP_ATTACK = buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'attack2', crouch: 0 });
 export const KAGE_DASH = buildHumanoid({ ...KAGE_BODY, legPhase: 1, armPose: 'idle', crouch: 1 });
@@ -745,7 +745,7 @@ export const KAGE_KNOCKDOWN = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose
 export const KAGE_GETUP = buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
 
 export const KAGE_GRAB = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'grab' });
-export const KAGE_CAST = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'cast' });
+export const KAGE_CAST = resolveFrame('kage.cast', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'cast' }));
 
 // --- Rikki (Mongoose) — 16x24 -----------------------------------------------
 
@@ -768,13 +768,13 @@ export const RIKKI_WALK = resolveFrames('rikki.walk', RIKKI_FRAME_SIZE, () => [
   buildMongoose({ ...RIKKI_BODY, legPhase: 2, armPose: 'walk' }),
 ]);
 
-export const RIKKI_JUMP_RISE = buildMongoose({ ...RIKKI_BODY, legPhase: 1, armPose: 'idle' });
-export const RIKKI_JUMP_FALL = buildMongoose({ ...RIKKI_BODY, legPhase: 3, armPose: 'idle' });
-export const RIKKI_LAND = buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle', crouch: 2 });
+export const RIKKI_JUMP_RISE = resolveFrame('rikki.jumpRise', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 1, armPose: 'idle' }));
+export const RIKKI_JUMP_FALL = resolveFrame('rikki.jumpFall', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 3, armPose: 'idle' }));
+export const RIKKI_LAND = resolveFrame('rikki.land', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle', crouch: 2 }));
 
-export const RIKKI_ATTACK1 = buildMongoose({ ...RIKKI_BODY, legPhase: 1, armPose: 'attack1' });
-export const RIKKI_ATTACK2 = buildMongoose({ ...RIKKI_BODY, legPhase: 3, armPose: 'attack2' });
-export const RIKKI_ATTACK3 = buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'attack3' });
+export const RIKKI_ATTACK1 = resolveFrame('rikki.attack1', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 1, armPose: 'attack1' }));
+export const RIKKI_ATTACK2 = resolveFrame('rikki.attack2', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 3, armPose: 'attack2' }));
+export const RIKKI_ATTACK3 = resolveFrame('rikki.attack3', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'attack3' }));
 
 export const RIKKI_JUMP_ATTACK = buildMongoose({ ...RIKKI_BODY, legPhase: 2, armPose: 'attack2' });
 export const RIKKI_DASH = buildMongoose({ ...RIKKI_BODY, legPhase: 1, armPose: 'idle', crouch: 1 });

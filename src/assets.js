@@ -79,6 +79,20 @@ export function resolveFrames(key, expected, buildFallback) {
   }));
 }
 
+// Same as resolveFrames(), but for single-pose exports (e.g. KAGE_ATTACK1)
+// that are a bare sprite rather than an animation array — callers wrap
+// these into a 1-element array themselves where cycling is needed (see
+// SPRITE_SETS in player.js). resolveFrames() alone isn't safe to use
+// directly for these: its no-art path returns whatever buildFallback()
+// returns verbatim, while its with-art path always returns an array (one
+// entry per manifest frame) — for a single-pose slot that's a bare sprite
+// on one path and a 1-element array on the other. Wrapping buildFallback
+// to also produce a 1-element array and unwrapping both paths here keeps
+// the return shape identical regardless of whether art is present.
+export function resolveFrame(key, expected, buildFallback) {
+  return resolveFrames(key, expected, () => [buildFallback()])[0];
+}
+
 // True once `key` has real art loaded and ready — useful for debug overlays
 // or migration tooling that wants to report art coverage.
 export function hasArt(key) {

@@ -1,14 +1,21 @@
 # Pixel-Art Transition Plan — Procedural Sprites to Authored Frames
 
 Status: Phase 0-3 done (format spec, loader framework, validation tooling,
-Kage + Rikki idle/walk pilot) — and unlike a typical "framework only, no
-art yet" pilot, this one shipped with real hand-drawn art: Kage's and
-Rikki's `idle`/`walk` animations are live in-game today, ingested from
-reference sprite sheets (see "Ingesting real art" below). Phases 4+ (the
-rest of both heroes' animations, then the rest of the roster) are scoped
-but not started. The code scaffolding is ready to receive the remaining
-work incrementally, roster member by roster member, with zero risk to
-gameplay at every step — exactly as this pilot demonstrated.
+Kage + Rikki pilot) — and unlike a typical "framework only, no art yet"
+pilot, this one shipped with most of both heroes' real hand-drawn art
+already live in-game: `idle`, `walk`, `jumpRise`, `jumpFall`, `land`,
+`attack1`, `attack2`, `attack3` for both characters, plus `cast` (Kage's
+special/super pose) — 8 of Kage's 16 animations and 8 of Rikki's 15,
+ingested from reference sprite sheets (see "Ingesting real art" below).
+What's left of Phase 4 is `jumpAttack`, `dash`, `dashAttack`, `hurt`,
+`knockdown`, `getup`, `grab` for both, plus Rikki's own `cast` — none of
+which had a clean matching pose in either reference sheet, so they stay on
+the procedural fallback until art specifically for them shows up. Phase 5+
+(the rest of the roster) is scoped but not started. The code scaffolding is
+ready to receive the remaining work incrementally, animation by animation,
+with zero risk to gameplay at every step — exactly as this pilot
+demonstrated twice now (once for idle/walk, again extending to jump/attack
+poses from the same source sheets).
 
 This is a different axis of work from `TODO_GRAPHICS_ENHANCEMENT.md`. That
 document is about making the *procedural* sprite generator
@@ -51,17 +58,24 @@ an entity never gets a hand-authored pass.
   inside the sheet and match the expected size for that entity — catches
   authoring mistakes before they'd otherwise show up as a misaligned or
   cropped sprite in-engine.
-- **Pilot migration shipped, with real art**: Kage's and Rikki's `idle` and
-  `walk` animations (`KAGE_IDLE`/`KAGE_WALK`/`RIKKI_IDLE`/`RIKKI_WALK` in
-  `sprites.js`) are wired through `resolveFrames()` as the reference
-  pattern for every animation still to migrate — and `manifest.json` now
-  has real entries for all four, backed by `assets/sprites/kage.png` and
-  `assets/sprites/rikki.png`, so both characters render hand-drawn art
-  in-game today rather than the procedural fallback. Verified via browser
-  smoke test (title screen, character select, in-game HUD portraits for
-  both characters, walking Kage and Rikki, no console errors beyond a
-  pre-existing unrelated favicon 404 present on the unmodified baseline
-  too).
+- **Pilot migration shipped, with real art, animation cycles and single
+  poses alike**: `KAGE_IDLE`/`KAGE_WALK`/`RIKKI_IDLE`/`RIKKI_WALK` (true
+  multi-frame animations) are wired through `resolveFrames()`; the
+  single-pose exports (`KAGE_JUMP_RISE`, `KAGE_ATTACK1`, etc. — a bare
+  sprite each, not an array, since `player.js`'s `SPRITE_SETS` wraps them
+  into a 1-element array itself) go through the new `resolveFrame()`
+  (singular) in `src/assets.js` instead, which unwraps `resolveFrames()`'s
+  result so both the art and procedural-fallback paths return the same
+  bare-sprite shape — `resolveFrames()` alone isn't safe for these, since
+  its fallback path returns whatever `buildFallback()` returns verbatim
+  while its with-art path always returns an array. `manifest.json` now has
+  17 real entries, backed by `assets/sprites/kage.png` and `rikki.png`, so
+  both characters render hand-drawn art for most of their moveset in-game
+  today rather than the procedural fallback. Verified via browser smoke
+  test (title screen, character select, in-game HUD portraits, walking,
+  jumping, and a full 3-hit attack combo for Kage with Rikki on-screen too,
+  no console errors beyond a pre-existing unrelated favicon 404 present on
+  the unmodified baseline too).
 - **Ingestion tooling shipped**: both sheets came from irregular,
   non-uniform reference-style mockups (labeled sections, baked-in
   checkerboard instead of real alpha, native resolution unrelated to
@@ -70,9 +84,18 @@ an entity never gets a hand-authored pass.
   crops named regions, removes the checkerboard via a border-flood-fill,
   drops stray leftover blobs (frame-number labels, clipped fx fragments),
   and nearest-neighbor-scales every frame by one shared factor so character
-  size stays consistent across animations. See "Ingesting a reference-style
-  sheet" in `assets/sprites/README.md` for the full writeup, including the
-  exact commands used for both Kage and Rikki as worked examples.
+  size stays consistent across animations. Extended this session with
+  `--scale-rows`: when adding new animations to an already-shipped sheet
+  (this session's jump/attack/cast additions to the existing idle/walk
+  sheets), the shared scale factor is locked to the rows named there
+  (`--scale-rows idle,walk`) instead of recomputed across every row in the
+  invocation — otherwise a single outlier pose (a stretched jump, a lunging
+  attack) would shift the established character scale and silently resize
+  animations already in production. Verified byte-identical output on the
+  idle/walk cells both times this was used. See "Ingesting a
+  reference-style sheet" in `assets/sprites/README.md` for the full
+  writeup, including the exact commands used for both characters' full
+  pilot set as worked examples.
 
 ## Why this design
 
@@ -141,26 +164,33 @@ through the same three existing entry points with no consumer-code changes.
 dimensions straight from the IHDR chunk) that checks manifest entries
 against their sheets before they're ever loaded in-browser.
 
-### Phase 3 — Pilot migration (Kage + Rikki idle/walk) — DONE
-Proved the pipeline end-to-end on the four animations with the most screen
-time, for both heroes, with real ingested art rather than a hollow wiring
-exercise. This is the reference pattern (see the comment above `KAGE_IDLE`
-and `RIKKI_IDLE` in `sprites.js`) every subsequent migration follows: wrap
-the export in `resolveFrames(key, expectedSize, () => /* existing
-procedural build */)`, and for art sourced from an irregular reference
-sheet, run it through `tools/ingest-reference-sheet.py` first (see
-`assets/sprites/README.md`).
+### Phase 3 — Pilot migration (Kage + Rikki: idle/walk/jump/attack/cast) — DONE
+Proved the pipeline end-to-end on 8 animations per character — both the
+true multi-frame cycles (idle, walk) and single-pose states (jump rise/
+fall/land, 3-hit attack combo, Kage's cast) — with real ingested art rather
+than a hollow wiring exercise. Two reference patterns now exist in
+`sprites.js`: `resolveFrames(key, expectedSize, () => /* array-returning
+procedural build */)` for animation cycles (see `KAGE_IDLE`), and
+`resolveFrame(key, expectedSize, () => /* single-sprite procedural build
+*/)` — singular, from `src/assets.js` — for single-pose exports like
+`KAGE_ATTACK1` that stay a bare sprite rather than an array (see "Current
+state" above for why `resolveFrames()` alone isn't safe there). For art
+sourced from an irregular reference sheet, run it through
+`tools/ingest-reference-sheet.py` first (see `assets/sprites/README.md`),
+using `--scale-rows` to lock new poses to an already-shipped sheet's
+established character scale.
 
-### Phase 4 — Kage & Rikki: full hero migration — NOT STARTED
+### Phase 4 — Kage & Rikki: remaining hero animations — NOT STARTED
 **LOE: S per animation once art exists; art itself is the long pole.**
-Apply the Phase 3 pattern to the remaining hero animations: `attack1-3`,
-`jump_rise`/`jump_fall`/`land`, `dash`/`dash_attack`, `hurt`,
-`knockdown`/`getup`, `grab`, `cast` — 11 more per character, 22 total.
-Single-frame animations (most of this list) are a one-line
-`resolveFrames()` wrap each, same as multi-frame ones; the code-side work
-is mechanical once Phase 3 validated the pattern. Both characters now have
-idle/walk done, so either can lead on the remaining animations — no
-ordering dependency remains between them.
+What Phase 3 didn't cover, because neither reference sheet had a clean
+matching pose: `jumpAttack`, `dash`, `dashAttack`, `hurt`, `knockdown`,
+`getup`, `grab` for both characters, plus Rikki's `cast` (no throwing/
+ranged content in her reference sheet — her `cast` pose is her super
+move's stance, and nothing in the mongoose sheet reads as one). Apply the
+Phase 3 pattern once art exists for these — the code-side work is
+mechanical, identical to what Phase 3 already did twice. Both characters
+are now at the same coverage level, so either can lead — no ordering
+dependency remains between them.
 
 ### Phase 5 — Snake Army grunts & bosses migration — NOT STARTED
 **LOE: M.** Same pattern applied to `viperGrunt`/`sidewinder`/

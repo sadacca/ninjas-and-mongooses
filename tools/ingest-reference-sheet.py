@@ -184,6 +184,10 @@ def main():
     p.add_argument("--out", help="output PNG path for the normalized grid sheet")
     p.add_argument("--cell", help="target cell size, e.g. 54x78 (must match the entity's hitbox — see assets/sprites/README.md)")
     p.add_argument("--row", action="append", default=[], help='one animation row: "name:y0,y1:x0,x1,...,xN" (repeatable)')
+    p.add_argument("--scale-rows", help="comma-separated row names to compute the shared scale factor from (default: all rows in this invocation). "
+                                         "Use this when adding rows to an already-shipped sheet, e.g. --scale-rows idle,walk, so new poses "
+                                         "(which may have a much larger/smaller trimmed bounding box, e.g. a stretched jump or lunging attack) "
+                                         "don't shift the established character scale and silently resize animations already in production.")
     p.add_argument("--scan-row", help="y0,y1 — print candidate row top/bottom borders in that range and exit")
     p.add_argument("--scan-cols", help="y0,y1 — print candidate x dividers within that row's y range and exit")
     args = p.parse_args()
@@ -206,10 +210,12 @@ def main():
     rows = [parse_row(spec) for spec in args.row]
 
     all_frames = []
+    frame_row_name = []
     row_frame_counts = []
     for name, y_range, xs in rows:
         frames = [clean_frame(im, (x0, y_range[0], x1, y_range[1])) for x0, x1 in zip(xs, xs[1:])]
         all_frames.extend(frames)
+        frame_row_name.extend([name] * len(frames))
         row_frame_counts.append((name, len(frames)))
 
     bboxes = [f.getbbox() for f in all_frames]
@@ -217,8 +223,12 @@ def main():
         sys.exit("A cropped frame ended up fully transparent — check your --row boundaries against the source image.")
     trimmed = [f.crop(b) for f, b in zip(all_frames, bboxes)]
 
-    max_w = max(t.width for t in trimmed)
-    max_h = max(t.height for t in trimmed)
+    scale_row_names = set(args.scale_rows.split(",")) if args.scale_rows else None
+    scale_pool = [t for t, name in zip(trimmed, frame_row_name) if scale_row_names is None or name in scale_row_names]
+    if not scale_pool:
+        sys.exit(f"--scale-rows {args.scale_rows!r} matched none of the --row names given")
+    max_w = max(t.width for t in scale_pool)
+    max_h = max(t.height for t in scale_pool)
     scale = min(cell_w / max_w, cell_h / max_h)
 
     def place(t):
