@@ -1,10 +1,14 @@
 # Pixel-Art Transition Plan — Procedural Sprites to Authored Frames
 
 Status: Phase 0-3 done (format spec, loader framework, validation tooling,
-Kage idle/walk pilot). Phases 4+ are scoped but not started — no real art
-exists yet; this document tracks the plan to bring it in and the code
-scaffolding is ready to receive it incrementally, roster member by roster
-member, with zero risk to gameplay at every step.
+Kage + Rikki idle/walk pilot) — and unlike a typical "framework only, no
+art yet" pilot, this one shipped with real hand-drawn art: Kage's and
+Rikki's `idle`/`walk` animations are live in-game today, ingested from
+reference sprite sheets (see "Ingesting real art" below). Phases 4+ (the
+rest of both heroes' animations, then the rest of the roster) are scoped
+but not started. The code scaffolding is ready to receive the remaining
+work incrementally, roster member by roster member, with zero risk to
+gameplay at every step — exactly as this pilot demonstrated.
 
 This is a different axis of work from `TODO_GRAPHICS_ENHANCEMENT.md`. That
 document is about making the *procedural* sprite generator
@@ -47,14 +51,28 @@ an entity never gets a hand-authored pass.
   inside the sheet and match the expected size for that entity — catches
   authoring mistakes before they'd otherwise show up as a misaligned or
   cropped sprite in-engine.
-- **Pilot migration shipped**: Kage's `idle` and `walk` animations
-  (`KAGE_IDLE`, `KAGE_WALK` in `sprites.js`) are wired through
-  `resolveFrames()` as the reference pattern for every animation still to
-  migrate. `manifest.json` is currently empty, so the fallback always fires
-  today and rendering is unchanged — verified via browser smoke test
-  (title screen, character select, in-game HUD portrait, walking Kage, no
-  console errors beyond a pre-existing unrelated favicon 404 present on the
-  unmodified baseline too).
+- **Pilot migration shipped, with real art**: Kage's and Rikki's `idle` and
+  `walk` animations (`KAGE_IDLE`/`KAGE_WALK`/`RIKKI_IDLE`/`RIKKI_WALK` in
+  `sprites.js`) are wired through `resolveFrames()` as the reference
+  pattern for every animation still to migrate — and `manifest.json` now
+  has real entries for all four, backed by `assets/sprites/kage.png` and
+  `assets/sprites/rikki.png`, so both characters render hand-drawn art
+  in-game today rather than the procedural fallback. Verified via browser
+  smoke test (title screen, character select, in-game HUD portraits for
+  both characters, walking Kage and Rikki, no console errors beyond a
+  pre-existing unrelated favicon 404 present on the unmodified baseline
+  too).
+- **Ingestion tooling shipped**: both sheets came from irregular,
+  non-uniform reference-style mockups (labeled sections, baked-in
+  checkerboard instead of real alpha, native resolution unrelated to
+  either character's hitbox) rather than clean manifest-ready grids.
+  `tools/ingest-reference-sheet.py` normalizes that into a clean grid PNG —
+  crops named regions, removes the checkerboard via a border-flood-fill,
+  drops stray leftover blobs (frame-number labels, clipped fx fragments),
+  and nearest-neighbor-scales every frame by one shared factor so character
+  size stays consistent across animations. See "Ingesting a reference-style
+  sheet" in `assets/sprites/README.md` for the full writeup, including the
+  exact commands used for both Kage and Rikki as worked examples.
 
 ## Why this design
 
@@ -123,11 +141,15 @@ through the same three existing entry points with no consumer-code changes.
 dimensions straight from the IHDR chunk) that checks manifest entries
 against their sheets before they're ever loaded in-browser.
 
-### Phase 3 — Pilot migration (Kage idle/walk) — DONE
-Proved the pipeline end-to-end on the two animations with the most screen
-time. This is the reference pattern (see the comment above `KAGE_IDLE` in
-`sprites.js`) every subsequent migration follows: wrap the export in
-`resolveFrames(key, expectedSize, () => /* existing procedural build */)`.
+### Phase 3 — Pilot migration (Kage + Rikki idle/walk) — DONE
+Proved the pipeline end-to-end on the four animations with the most screen
+time, for both heroes, with real ingested art rather than a hollow wiring
+exercise. This is the reference pattern (see the comment above `KAGE_IDLE`
+and `RIKKI_IDLE` in `sprites.js`) every subsequent migration follows: wrap
+the export in `resolveFrames(key, expectedSize, () => /* existing
+procedural build */)`, and for art sourced from an irregular reference
+sheet, run it through `tools/ingest-reference-sheet.py` first (see
+`assets/sprites/README.md`).
 
 ### Phase 4 — Kage & Rikki: full hero migration — NOT STARTED
 **LOE: S per animation once art exists; art itself is the long pole.**
@@ -136,10 +158,9 @@ Apply the Phase 3 pattern to the remaining hero animations: `attack1-3`,
 `knockdown`/`getup`, `grab`, `cast` — 11 more per character, 22 total.
 Single-frame animations (most of this list) are a one-line
 `resolveFrames()` wrap each, same as multi-frame ones; the code-side work
-is mechanical once Phase 3 validated the pattern. Sequence Kage before
-Rikki (matches Phase 1 of `TODO_GRAPHICS_ENHANCEMENT.md`'s own ordering,
-and keeps one character fully art-complete as a milestone before starting
-the second).
+is mechanical once Phase 3 validated the pattern. Both characters now have
+idle/walk done, so either can lead on the remaining animations — no
+ordering dependency remains between them.
 
 ### Phase 5 — Snake Army grunts & bosses migration — NOT STARTED
 **LOE: M.** Same pattern applied to `viperGrunt`/`sidewinder`/

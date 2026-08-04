@@ -751,17 +751,22 @@ export const KAGE_CAST = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'ca
 
 const RIKKI_BODY = { bodyColor: 'n', bodyDark: 'N', skin: 'N', accent: 'w' };
 
-export const RIKKI_IDLE = [
+// Same pilot pattern as Kage above (see TODO_PIXEL_ART_TRANSITION.md):
+// manifest.json entries "rikki.idle" / "rikki.walk" swap in real art when
+// present, else fall back to the procedural build.
+const RIKKI_FRAME_SIZE = { w: 22 * WORLD_SCALE, h: 30 * WORLD_SCALE };
+
+export const RIKKI_IDLE = resolveFrames('rikki.idle', RIKKI_FRAME_SIZE, () => [
   buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle' }),
   buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
-];
+]);
 
-export const RIKKI_WALK = [
+export const RIKKI_WALK = resolveFrames('rikki.walk', RIKKI_FRAME_SIZE, () => [
   buildMongoose({ ...RIKKI_BODY, legPhase: 1, armPose: 'walk' }),
   buildMongoose({ ...RIKKI_BODY, legPhase: 2, armPose: 'walk' }),
   buildMongoose({ ...RIKKI_BODY, legPhase: 3, armPose: 'walk' }),
   buildMongoose({ ...RIKKI_BODY, legPhase: 2, armPose: 'walk' }),
-];
+]);
 
 export const RIKKI_JUMP_RISE = buildMongoose({ ...RIKKI_BODY, legPhase: 1, armPose: 'idle' });
 export const RIKKI_JUMP_FALL = buildMongoose({ ...RIKKI_BODY, legPhase: 3, armPose: 'idle' });

@@ -122,3 +122,74 @@ declared `cell` size matches the entity's expected size from the table
 above (kept in sync with `tools/validate-art.mjs`'s own copy of that table —
 update both if `WORLD_SCALE` or a hitbox size changes). Run it after adding
 or editing a manifest entry, before loading the game.
+
+## Ingesting a reference-style sheet
+
+Real-world reference art rarely arrives as a clean uniform grid. `kage.png`
+in this folder was produced from exactly that kind of source —
+`reference/kage-ninja-reference-sheet.png`, a labeled mockup sheet
+("STANDING (IDLE)", "WALKING", etc., numbered frames, non-uniform cell
+sizes per section) — and has three problems a manifest-ready sheet can't
+have:
+
+1. **No real alpha transparency.** The "transparent" background is a baked
+   -in checkerboard pattern (common for reference mockups and AI-generated
+   sheets), not actual alpha — used as-is, it would render as a gray
+   checkered box around every character.
+2. **Non-uniform layout.** Each labeled section has its own cell size and
+   frame count (5 STANDING/READY frames, 6 WALKING, 5 JUMPING, 4 SWINGING A
+   SWORD, 3+1 THROWING A STAR) rather than one consistent grid — and
+   `manifest.json`'s `{col, row}` addressing assumes a uniform grid per
+   entry.
+3. **Arbitrary native resolution.** Frame content is drawn at whatever size
+   the source sheet used, unrelated to any entity's hitbox-derived cell
+   size from the table above.
+
+`tools/ingest-reference-sheet.py` handles all three: it crops named
+regions you specify, removes the checkerboard via a flood-fill anchored to
+each crop's border (so only background-connected pixels clear — a
+character's own dark outline or light highlight pixels are never
+mistaken for background unless they're actually contiguous with it),
+drops any small leftover blob (a stray frame-number label, an fx sprite
+clipped at the crop edge), then nearest-neighbor-scales every requested
+frame by **one shared scale factor** (so a character's size stays visually
+consistent across animations, rather than each frame being independently
+stretched to fill its cell) and bottom-center-anchors each result onto the
+target cell size, and packs everything into one clean uniform grid PNG —
+ready for `manifest.json` exactly as documented above.
+
+Finding a new sheet's crop boundaries by eye is unreliable at the pixel
+level, so the script has two scan modes that reproduce the measurement
+technique used to import Kage: `--scan-row Y0,Y1` finds a section's
+top/bottom border (a sharp dip in average row brightness), and
+`--scan-cols Y0,Y1` finds the vertical dividers within it (columns that are
+both dark *and* low-variance top-to-bottom — a solid border line, as
+opposed to a character silhouette column, which is dark but high-variance
+since it alternates with skin/highlight pixels as y changes). Cross-check
+scan output against the actual image before trusting it; the checkerboard
+in this style of sheet is noisy enough that it isn't fully automatic.
+
+Worked example — this is the actual command that produced `kage.png`'s
+idle (3 frames) and walk (6 frames) rows from the reference sheet:
+
+```
+python3 tools/ingest-reference-sheet.py \
+  --source assets/sprites/reference/kage-ninja-reference-sheet.png \
+  --out assets/sprites/kage.png \
+  --cell 54x78 \
+  --row "idle:99,195:15,176,344,511" \
+  --row "walk:222,316:15,93,176,259,344,426,511"
+```
+
+Each `--row` is `"name:y0,y1:x0,x1,...,xN"` — the row's y-span in the
+source, then N+1 x-boundaries delimiting N frames. The script prints ready
+-to-paste `manifest.json` entries (minus the `<entity>.` key prefix) after
+saving the sheet.
+
+Requires Pillow (`pip install pillow`) — an art-authoring-time-only
+dependency. Nothing the game ships or runs uses Python; this script's only
+job is producing the plain PNG + manifest entries the existing
+zero-dependency runtime already knows how to load. The raw source sheet is
+kept in `reference/` alongside the derived `kage.png` so the crop
+boundaries above stay reproducible/auditable — `reference/` itself is not
+read by the game or `manifest.json`.
