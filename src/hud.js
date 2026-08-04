@@ -6,22 +6,38 @@
 // the two never overlap.
 
 import { SCREEN, SUPER, FEEL, CHARACTERS, HUD, SCORE, WORLD_SCALE } from './data.js';
-import { drawSpriteRegion } from './gfx.js';
-import { KAGE_IDLE, RIKKI_IDLE } from './sprites.js';
 
-const PORTRAITS = { kage: KAGE_IDLE[0], rikki: RIKKI_IDLE[0] };
 const ACCENT = { 1: '#68c8f0', 2: '#f08030' };
 
 const PANEL_W = 34 * WORLD_SCALE;
-// Source crop, in the portrait sprite's own pixel space — KAGE_IDLE's
-// canvas is now genuinely 16*WORLD_SCALE wide (sprites.js builders scale
-// with WORLD_SCALE too, §4 Phase 5 Step 5), so this scales alongside it.
-// Destination draw size is the same 1:1 (always was, even before Step 5).
-const PORTRAIT_CROP_W = 16 * WORLD_SCALE;
-const PORTRAIT_CROP_H = 18 * WORLD_SCALE; // crops the legs off the 16x24 frame — a bust portrait
-const PORTRAIT_W = PORTRAIT_CROP_W;
-const PORTRAIT_H = PORTRAIT_CROP_H;
+
+// Portraits are hand/AI-authored reference art (cropped 'READY' frames from
+// the Kaze/Mongo sprite sheets), not the procedural in-game sprite — loaded
+// as real PNGs instead of decoded through gfx.js's string-grid pipeline.
+// PORTRAIT_H matches the previous bust-crop height; each portrait's draw
+// width is derived from its own natural aspect ratio (portraitDrawW()
+// below) rather than a shared constant, since Kage's and Rikki's crops
+// aren't the same shape.
+const PORTRAIT_H = 18 * WORLD_SCALE;
 const FONT_SIZE = 8 * WORLD_SCALE; // canvas text doesn't scale with anything else automatically
+
+function loadPortrait(fileName) {
+  const img = new Image();
+  img.src = new URL(`./assets/${fileName}`, import.meta.url).href;
+  return img;
+}
+
+const PORTRAITS = {
+  kage: loadPortrait('kage_portrait.png'),
+  rikki: loadPortrait('rikki_portrait.png'),
+};
+
+// Falls back to a square box before the PNG has decoded (naturalWidth is 0
+// for the first frame or two) so the panel frame still has a sane size.
+function portraitDrawW(img) {
+  if (!img.naturalWidth || !img.naturalHeight) return PORTRAIT_H;
+  return Math.round(PORTRAIT_H * (img.naturalWidth / img.naturalHeight));
+}
 
 // Ghost bar lags behind real HP, draining toward it slowly so a big hit
 // reads as "damage taken" before the bar catches up (classic SoR feel).
@@ -102,14 +118,18 @@ function drawPanel(ctx, player, playerNum, panelX) {
   const stats = CHARACTERS[player.charId];
   const accent = ACCENT[playerNum];
   const portrait = PORTRAITS[player.charId];
+  const portraitW = portraitDrawW(portrait);
 
   ctx.strokeStyle = accent;
   ctx.lineWidth = 1;
-  ctx.strokeRect(panelX - 1, 1, PORTRAIT_W + 1, PORTRAIT_H + 1);
-  drawSpriteRegion(ctx, portrait, 0, 0, PORTRAIT_CROP_W, PORTRAIT_CROP_H, panelX, 2 * WORLD_SCALE, PORTRAIT_W, PORTRAIT_H);
+  ctx.strokeRect(panelX - 1, 1, portraitW + 1, PORTRAIT_H + 1);
+  // Guard against the PNG not being decoded yet on the very first frame(s).
+  if (portrait.complete && portrait.naturalWidth > 0) {
+    ctx.drawImage(portrait, panelX, 2 * WORLD_SCALE, portraitW, PORTRAIT_H);
+  }
   if (!player.alive) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(panelX, 2 * WORLD_SCALE, PORTRAIT_W, PORTRAIT_H);
+    ctx.fillRect(panelX, 2 * WORLD_SCALE, portraitW, PORTRAIT_H);
   }
 
   ctx.font = `${FONT_SIZE}px monospace`;
