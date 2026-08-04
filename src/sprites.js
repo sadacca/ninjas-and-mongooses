@@ -736,15 +736,15 @@ export const KAGE_ATTACK1 = resolveFrame('kage.attack1', KAGE_FRAME_SIZE, () => 
 export const KAGE_ATTACK2 = resolveFrame('kage.attack2', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 3, armPose: 'attack2' }));
 export const KAGE_ATTACK3 = resolveFrame('kage.attack3', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'attack3' }));
 
-export const KAGE_JUMP_ATTACK = buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'attack2', crouch: 0 });
-export const KAGE_DASH = buildHumanoid({ ...KAGE_BODY, legPhase: 1, armPose: 'idle', crouch: 1 });
-export const KAGE_DASH_ATTACK = buildHumanoid({ ...KAGE_BODY, legPhase: 3, armPose: 'attack3', crouch: 1 });
+export const KAGE_JUMP_ATTACK = resolveFrame('kage.jumpAttack', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'attack2', crouch: 0 }));
+export const KAGE_DASH = resolveFrame('kage.dash', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 1, armPose: 'idle', crouch: 1 }));
+export const KAGE_DASH_ATTACK = resolveFrame('kage.dashAttack', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 3, armPose: 'attack3', crouch: 1 }));
 
-export const KAGE_HURT = buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
-export const KAGE_KNOCKDOWN = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
-export const KAGE_GETUP = buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+export const KAGE_HURT = resolveFrame('kage.hurt', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'block', crouch: 1 }));
+export const KAGE_KNOCKDOWN = resolveFrame('kage.knockdown', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'idle', crouch: 3 }));
+export const KAGE_GETUP = resolveFrame('kage.getup', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'idle', crouch: 2 }));
 
-export const KAGE_GRAB = buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'grab' });
+export const KAGE_GRAB = resolveFrame('kage.grab', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'grab' }));
 export const KAGE_CAST = resolveFrame('kage.cast', KAGE_FRAME_SIZE, () => buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'cast' }));
 
 // --- Rikki (Mongoose) — 16x24 -----------------------------------------------
@@ -776,16 +776,16 @@ export const RIKKI_ATTACK1 = resolveFrame('rikki.attack1', RIKKI_FRAME_SIZE, () 
 export const RIKKI_ATTACK2 = resolveFrame('rikki.attack2', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 3, armPose: 'attack2' }));
 export const RIKKI_ATTACK3 = resolveFrame('rikki.attack3', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'attack3' }));
 
-export const RIKKI_JUMP_ATTACK = buildMongoose({ ...RIKKI_BODY, legPhase: 2, armPose: 'attack2' });
-export const RIKKI_DASH = buildMongoose({ ...RIKKI_BODY, legPhase: 1, armPose: 'idle', crouch: 1 });
-export const RIKKI_DASH_ATTACK = buildMongoose({ ...RIKKI_BODY, legPhase: 3, armPose: 'attack3', crouch: 1 });
+export const RIKKI_JUMP_ATTACK = resolveFrame('rikki.jumpAttack', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 2, armPose: 'attack2' }));
+export const RIKKI_DASH = resolveFrame('rikki.dash', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 1, armPose: 'idle', crouch: 1 }));
+export const RIKKI_DASH_ATTACK = resolveFrame('rikki.dashAttack', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 3, armPose: 'attack3', crouch: 1 }));
 
-export const RIKKI_HURT = buildMongoose({ ...RIKKI_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
-export const RIKKI_KNOCKDOWN = buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
-export const RIKKI_GETUP = buildMongoose({ ...RIKKI_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+export const RIKKI_HURT = resolveFrame('rikki.hurt', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 2, armPose: 'block', crouch: 1 }));
+export const RIKKI_KNOCKDOWN = resolveFrame('rikki.knockdown', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'idle', crouch: 3 }));
+export const RIKKI_GETUP = resolveFrame('rikki.getup', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 2, armPose: 'idle', crouch: 2 }));
 
-export const RIKKI_GRAB = buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'grab' });
-export const RIKKI_CAST = buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'cast' });
+export const RIKKI_GRAB = resolveFrame('rikki.grab', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'grab' }));
+export const RIKKI_CAST = resolveFrame('rikki.cast', RIKKI_FRAME_SIZE, () => buildMongoose({ ...RIKKI_BODY, legPhase: 0, armPose: 'cast' }));
 
 // --- Viper Grunt (Snake Army) — 16x24 --------------------------------------
 

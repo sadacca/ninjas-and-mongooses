@@ -55,6 +55,41 @@
     "cell": { "w": 54, "h": 78 },
     "frames": [{ "col": 0, "row": 8 }]
   },
+  "kage.dash": {
+    "sheet": "assets/sprites/kage2.png",
+    "cell": { "w": 54, "h": 78 },
+    "frames": [{ "col": 0, "row": 0 }]
+  },
+  "kage.dashAttack": {
+    "sheet": "assets/sprites/kage2.png",
+    "cell": { "w": 54, "h": 78 },
+    "frames": [{ "col": 0, "row": 1 }]
+  },
+  "kage.jumpAttack": {
+    "sheet": "assets/sprites/kage2.png",
+    "cell": { "w": 54, "h": 78 },
+    "frames": [{ "col": 0, "row": 2 }]
+  },
+  "kage.hurt": {
+    "sheet": "assets/sprites/kage2.png",
+    "cell": { "w": 54, "h": 78 },
+    "frames": [{ "col": 0, "row": 3 }]
+  },
+  "kage.knockdown": {
+    "sheet": "assets/sprites/kage2.png",
+    "cell": { "w": 54, "h": 78 },
+    "frames": [{ "col": 0, "row": 4 }]
+  },
+  "kage.getup": {
+    "sheet": "assets/sprites/kage2.png",
+    "cell": { "w": 54, "h": 78 },
+    "frames": [{ "col": 0, "row": 5 }]
+  },
+  "kage.grab": {
+    "sheet": "assets/sprites/kage2.png",
+    "cell": { "w": 54, "h": 78 },
+    "frames": [{ "col": 0, "row": 6 }]
+  },
   "rikki.idle": {
     "sheet": "assets/sprites/rikki.png",
     "cell": { "w": 66, "h": 90 },
@@ -104,6 +139,46 @@
   },
   "rikki.attack3": {
     "sheet": "assets/sprites/rikki.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 7 }]
+  },
+  "rikki.dash": {
+    "sheet": "assets/sprites/rikki2.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 0 }]
+  },
+  "rikki.dashAttack": {
+    "sheet": "assets/sprites/rikki2.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 1 }]
+  },
+  "rikki.jumpAttack": {
+    "sheet": "assets/sprites/rikki2.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 2 }]
+  },
+  "rikki.hurt": {
+    "sheet": "assets/sprites/rikki2.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 3 }]
+  },
+  "rikki.knockdown": {
+    "sheet": "assets/sprites/rikki2.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 4 }]
+  },
+  "rikki.getup": {
+    "sheet": "assets/sprites/rikki2.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 5 }]
+  },
+  "rikki.grab": {
+    "sheet": "assets/sprites/rikki2.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 6 }]
+  },
+  "rikki.cast": {
+    "sheet": "assets/sprites/rikki2.png",
     "cell": { "w": 66, "h": 90 },
     "frames": [{ "col": 0, "row": 7 }]
   }

@@ -1,21 +1,17 @@
 # Pixel-Art Transition Plan — Procedural Sprites to Authored Frames
 
-Status: Phase 0-3 done (format spec, loader framework, validation tooling,
-Kage + Rikki pilot) — and unlike a typical "framework only, no art yet"
-pilot, this one shipped with most of both heroes' real hand-drawn art
-already live in-game: `idle`, `walk`, `jumpRise`, `jumpFall`, `land`,
-`attack1`, `attack2`, `attack3` for both characters, plus `cast` (Kage's
-special/super pose) — 8 of Kage's 16 animations and 8 of Rikki's 15,
-ingested from reference sprite sheets (see "Ingesting real art" below).
-What's left of Phase 4 is `jumpAttack`, `dash`, `dashAttack`, `hurt`,
-`knockdown`, `getup`, `grab` for both, plus Rikki's own `cast` — none of
-which had a clean matching pose in either reference sheet, so they stay on
-the procedural fallback until art specifically for them shows up. Phase 5+
-(the rest of the roster) is scoped but not started. The code scaffolding is
-ready to receive the remaining work incrementally, animation by animation,
+Status: Phase 0-4 done for both heroes (format spec, loader framework,
+validation tooling, and now full coverage) — Kage and Rikki are both 100%
+on real hand-drawn art: all 16 of Kage's animations and all 15 of Rikki's,
+ingested from 4 reference sheets across 2 sessions (idle/walk/jump/attack/
+cast from each character's original sheet, then dash/dashAttack/
+jumpAttack/hurt/knockdown/getup/grab, plus Rikki's cast, from a second
+sheet each). Phase 5+ (the rest of the roster — Snake Army grunts and the
+4 bosses, none of which have any real art yet) is scoped but not started.
+The code scaffolding, proven across 32 manifest entries now, is ready to
+receive that work the same way — entity by entity, animation by animation,
 with zero risk to gameplay at every step — exactly as this pilot
-demonstrated twice now (once for idle/walk, again extending to jump/attack
-poses from the same source sheets).
+demonstrated across all 4 ingestion passes so far.
 
 This is a different axis of work from `TODO_GRAPHICS_ENHANCEMENT.md`. That
 document is about making the *procedural* sprite generator
@@ -69,33 +65,53 @@ an entity never gets a hand-authored pass.
   bare-sprite shape — `resolveFrames()` alone isn't safe for these, since
   its fallback path returns whatever `buildFallback()` returns verbatim
   while its with-art path always returns an array. `manifest.json` now has
-  17 real entries, backed by `assets/sprites/kage.png` and `rikki.png`, so
-  both characters render hand-drawn art for most of their moveset in-game
-  today rather than the procedural fallback. Verified via browser smoke
-  test (title screen, character select, in-game HUD portraits, walking,
-  jumping, and a full 3-hit attack combo for Kage with Rikki on-screen too,
-  no console errors beyond a pre-existing unrelated favicon 404 present on
-  the unmodified baseline too).
-- **Ingestion tooling shipped**: both sheets came from irregular,
-  non-uniform reference-style mockups (labeled sections, baked-in
-  checkerboard instead of real alpha, native resolution unrelated to
-  either character's hitbox) rather than clean manifest-ready grids.
-  `tools/ingest-reference-sheet.py` normalizes that into a clean grid PNG —
-  crops named regions, removes the checkerboard via a border-flood-fill,
-  drops stray leftover blobs (frame-number labels, clipped fx fragments),
-  and nearest-neighbor-scales every frame by one shared factor so character
-  size stays consistent across animations. Extended this session with
-  `--scale-rows`: when adding new animations to an already-shipped sheet
-  (this session's jump/attack/cast additions to the existing idle/walk
-  sheets), the shared scale factor is locked to the rows named there
-  (`--scale-rows idle,walk`) instead of recomputed across every row in the
-  invocation — otherwise a single outlier pose (a stretched jump, a lunging
-  attack) would shift the established character scale and silently resize
-  animations already in production. Verified byte-identical output on the
-  idle/walk cells both times this was used. See "Ingesting a
-  reference-style sheet" in `assets/sprites/README.md` for the full
-  writeup, including the exact commands used for both characters' full
-  pilot set as worked examples.
+  32 real entries, backed by 4 sheets (`kage.png`/`kage2.png`,
+  `rikki.png`/`rikki2.png`), so both characters render hand-drawn art for
+  their entire moveset in-game — nothing left on the procedural fallback
+  for either hero. Verified via browser smoke test across every session
+  this was extended in: title screen, character select, in-game HUD
+  portraits (both characters — see the per-character `PORTRAIT_SOURCE` crop
+  fix in `hud.js`, needed once Rikki's low-slung quadruped art made the
+  Kage-derived crop grab empty space), walking, jumping (rise/fall/land),
+  the full 3-hit attack combo, dash, and the special/cast pose, no console
+  errors beyond a pre-existing unrelated favicon 404 present on the
+  unmodified baseline too.
+- **Ingestion tooling shipped, twice extended**: reference sheets came from
+  irregular, non-uniform mockups (labeled sections, baked-in checkerboard
+  instead of real alpha, native resolution unrelated to either character's
+  hitbox) rather than clean manifest-ready grids. `tools/
+  ingest-reference-sheet.py` normalizes that into a clean grid PNG — crops
+  named regions, removes the checkerboard via a border-flood-fill, drops
+  stray leftover blobs (frame-number labels, clipped fx fragments), and
+  scales every requested frame to fit its target cell. Two scale modes
+  exist, for two different situations:
+  - **`--scale-rows`** (e.g. `idle,walk`): locks the shared scale to named
+    rows instead of recomputing across every row in the invocation, so a
+    single outlier pose doesn't shift already-shipped animations. Used when
+    adding poses from the *same* source sheet as the established art.
+  - **`--independent-rows`**: fits each row's own scale independently from
+    just its own frames, with no cross-row sharing at all. Discovered this
+    was necessary when Kage's second reference sheet (dash/attack/hurt/
+    etc.) turned out to be drawn at roughly 2x the native pixel resolution
+    of his first — a different image-gen session can render the same
+    character at a different scale without any pose actually changing.
+    Locking to the *first* sheet's scale (the natural instinct, and what
+    `--scale-rows` would do across sheets if it could span two `--source`
+    files) made every single new pose shrink uniformly and look
+    inconsistent; fitting each pose to its own cell independently produced
+    consistent results instead, confirmed by two unrelated standing poses
+    (`hurt`, `grab`) independently landing within 0.01 of each other despite
+    no shared-scale constraint between them.
+  - Both modes share one more fix: `place()` now treats the chosen scale as
+    a *cap*, not a mandate — a pose whose trimmed content is simply wider
+    or taller than the target cell even at that scale (a full-stretch dash,
+    a horizontal knockdown) gets shrunk further, just enough to fit,
+    instead of silently clipping at the cell edge. Without this, several of
+    Rikki's new poses (dash, knockdown) were clipped symmetrically on both
+    sides before it was added.
+  See "Ingesting a reference-style sheet" in `assets/sprites/README.md` for
+  the full writeup, including the exact commands used for all 4 sheets as
+  worked examples.
 
 ## Why this design
 
@@ -180,17 +196,22 @@ sourced from an irregular reference sheet, run it through
 using `--scale-rows` to lock new poses to an already-shipped sheet's
 established character scale.
 
-### Phase 4 — Kage & Rikki: remaining hero animations — NOT STARTED
-**LOE: S per animation once art exists; art itself is the long pole.**
-What Phase 3 didn't cover, because neither reference sheet had a clean
-matching pose: `jumpAttack`, `dash`, `dashAttack`, `hurt`, `knockdown`,
-`getup`, `grab` for both characters, plus Rikki's `cast` (no throwing/
-ranged content in her reference sheet — her `cast` pose is her super
-move's stance, and nothing in the mongoose sheet reads as one). Apply the
-Phase 3 pattern once art exists for these — the code-side work is
-mechanical, identical to what Phase 3 already did twice. Both characters
-are now at the same coverage level, so either can lead — no ordering
-dependency remains between them.
+### Phase 4 — Kage & Rikki: remaining hero animations — DONE
+Covered what Phase 3 didn't: `jumpAttack`, `dash`, `dashAttack`, `hurt`,
+`knockdown`, `getup`, `grab` for both characters, plus Rikki's `cast`
+(a rearing battle-cry roar — she has no ranged weapon like Kage's shuriken
+for her super pose to reuse). Sourced from a second reference sheet per
+character (8 poses each, laid out as prompts specifically requesting 1
+frame per pose — see the "draft separate prompts" exchange in session
+history if regenerating). This is also where `--independent-rows` and the
+per-frame scale cap in `place()` (see "Ingestion tooling shipped, twice
+extended" above) were added, both discovered as necessary by this specific
+batch — Kage's second sheet was at a different native resolution than his
+first, and several of Rikki's new poses (a full-stretch dash, a horizontal
+knockdown) were simply wider than her established cell size allowed at the
+locked scale. **Kage and Rikki are now both at 100% real-art coverage**
+(16/16 and 15/15 animations) — no ordering dependency, no remaining gap,
+for either hero.
 
 ### Phase 5 — Snake Army grunts & bosses migration — NOT STARTED
 **LOE: M.** Same pattern applied to `viperGrunt`/`sidewinder`/

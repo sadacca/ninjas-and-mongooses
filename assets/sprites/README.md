@@ -224,3 +224,87 @@ zero-dependency runtime already knows how to load. The raw source sheet is
 kept in `reference/` alongside the derived `kage.png` so the crop
 boundaries above stay reproducible/auditable — `reference/` itself is not
 read by the game or `manifest.json`.
+
+### Adding poses from a *second* reference sheet
+
+Kage and Rikki each got a second reference sheet later, covering the poses
+their first sheet didn't (`dash`, `dashAttack`, `jumpAttack`, `hurt`,
+`knockdown`, `getup`, `grab`, plus Rikki's `cast`) — both are now at full
+16/16 and 15/15 animation coverage. Adding to an already-shipped character
+from a *different* source image (a separate `--source`, so `--scale-rows`
+can't span both invocations) surfaced two problems `--scale-rows` alone
+doesn't solve:
+
+1. **Cross-session resolution drift.** Kage's second sheet turned out to be
+   drawn at roughly 2x the native pixel resolution of his first, for no
+   in-universe reason — just a different image-gen session rendering the
+   same character bigger. Locking the new poses to the *first* sheet's
+   scale factor (`--scale <float>`, printed by an earlier run against that
+   sheet) made every one of them shrink uniformly and look too small next
+   to idle/walk.
+2. **Pose-shape overflow.** Independent of resolution, some poses are
+   simply wider or taller than a standing character's cell at any shared
+   scale — a full-stretch running dash, a horizontal knockdown. At a locked
+   scale these got clipped symmetrically at the cell edges (`place()`
+   pasting a too-large frame at a negative offset).
+
+Fixes, both in the script now:
+
+- **`--independent-rows`** fits each row's own scale from just its own
+  frames, with no cross-row sharing — the right choice for a batch of
+  single-pose animations that are never shown blended together (unlike
+  idle/walk, which must stay the same size frame-to-frame within the
+  cycle or the character visibly pulses). Confirms itself well: two
+  unrelated standing poses (`hurt`, `grab`) independently landed within
+  0.01 of each other's scale despite no shared constraint between them.
+- **The per-frame scale cap** (in `place()`) treats whatever scale a row
+  ends up with — shared, locked, or independent — as a ceiling, not a
+  mandate: any single frame whose trimmed content is still too big for the
+  target cell at that scale gets shrunk further, just enough to fit,
+  logged to stderr when it happens. This applies regardless of which scale
+  mode is active.
+
+Worked example — Rikki's second sheet, locked to her already-shipped
+`idle,walk` scale (measured resolution matched her first sheet, so
+`--scale`, not `--independent-rows`, was the right tool — but the scale
+cap still had to shrink `dash`/`dashAttack`/`knockdown`/`getup` further to
+fit, since those poses are simply wider than a standing mongoose):
+
+```
+python3 tools/ingest-reference-sheet.py \
+  --source assets/sprites/reference/rikki-new-poses-reference-sheet.jpg \
+  --out assets/sprites/rikki2.png \
+  --cell 66x90 \
+  --scale 0.4489795918367347 \
+  --row "dash:104,300:14,270" \
+  --row "dashAttack:104,300:270,524" \
+  --row "jumpAttack:104,300:524,778" \
+  --row "hurt:104,300:778,1018" \
+  --row "knockdown:346,553:14,270" \
+  --row "getup:346,553:270,524" \
+  --row "grab:346,553:524,778" \
+  --row "cast:346,553:778,1018"
+```
+
+Worked example — Kage's second sheet, where the sheet-to-sheet resolution
+mismatch made `--independent-rows` the right call instead:
+
+```
+python3 tools/ingest-reference-sheet.py \
+  --source assets/sprites/reference/kage-new-poses-reference-sheet.png \
+  --out assets/sprites/kage2.png \
+  --cell 54x78 \
+  --independent-rows \
+  --row "dash:15,245:16,314" \
+  --row "dashAttack:15,245:314,681" \
+  --row "jumpAttack:15,245:681,1010" \
+  --row "hurt:280,559:16,256" \
+  --row "knockdown:280,559:256,512" \
+  --row "getup:280,559:512,768" \
+  --row "grab:280,559:768,1008"
+```
+
+A second sheet's poses land in a second `<entity>2.png` file rather than
+appending to the original — `manifest.json` entries reference whichever
+sheet each pose actually lives in via their own `sheet` field, so an entity
+spanning multiple sheet files needs no special handling anywhere else.

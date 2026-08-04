@@ -188,6 +188,22 @@ def main():
                                          "Use this when adding rows to an already-shipped sheet, e.g. --scale-rows idle,walk, so new poses "
                                          "(which may have a much larger/smaller trimmed bounding box, e.g. a stretched jump or lunging attack) "
                                          "don't shift the established character scale and silently resize animations already in production.")
+    p.add_argument("--scale", type=float, help="use this exact scale factor instead of computing one. Needed instead of --scale-rows when the new "
+                                                 "poses come from a *different* source image than the character's already-shipped idle/walk sheet "
+                                                 "(so there's no single invocation whose --scale-rows could span both) — pass the scale factor an "
+                                                 "earlier run against that original sheet already printed, to keep this new sheet's character size "
+                                                 "consistent with it. Only sensible when the new sheet was drawn at the same native resolution as the "
+                                                 "original — if it wasn't (a different image-gen session can render the same character noticeably "
+                                                 "larger/smaller without any pose actually changing), every frame ends up capped down uniformly and "
+                                                 "looks smaller than it should; --independent-rows is usually the better fit for a same-session batch "
+                                                 "of new single-pose animations in that case.")
+    p.add_argument("--independent-rows", action="store_true",
+                    help="fit each row's own scale independently from just its own frames, instead of one scale shared across the whole invocation "
+                         "(the default, and always right for a multi-frame cycle like idle/walk — those frames must stay the same size as each other "
+                         "frame-to-frame or the character visibly pulses). Use this for a batch of single-pose animations (dash, hurt, knockdown, "
+                         "...) that are never shown blended together, especially from a reference sheet generated in a different session than the "
+                         "character's existing art — one oversized outlier pose (a wide sword-swing trail, say) would otherwise force every other "
+                         "pose in the same invocation down to its scale too. Mutually exclusive with --scale/--scale-rows.")
     p.add_argument("--scan-row", help="y0,y1 — print candidate row top/bottom borders in that range and exit")
     p.add_argument("--scan-cols", help="y0,y1 — print candidate x dividers within that row's y range and exit")
     args = p.parse_args()
@@ -223,23 +239,54 @@ def main():
         sys.exit("A cropped frame ended up fully transparent — check your --row boundaries against the source image.")
     trimmed = [f.crop(b) for f, b in zip(all_frames, bboxes)]
 
-    scale_row_names = set(args.scale_rows.split(",")) if args.scale_rows else None
-    scale_pool = [t for t, name in zip(trimmed, frame_row_name) if scale_row_names is None or name in scale_row_names]
-    if not scale_pool:
-        sys.exit(f"--scale-rows {args.scale_rows!r} matched none of the --row names given")
-    max_w = max(t.width for t in scale_pool)
-    max_h = max(t.height for t in scale_pool)
-    scale = min(cell_w / max_w, cell_h / max_h)
+    if args.independent_rows and (args.scale is not None or args.scale_rows):
+        p.error("--independent-rows is mutually exclusive with --scale/--scale-rows")
 
-    def place(t):
-        new_w = max(1, round(t.width * scale))
-        new_h = max(1, round(t.height * scale))
+    if args.independent_rows:
+        scale_for_row = {}
+        for name, y_range, xs in rows:
+            pool = [t for t, n in zip(trimmed, frame_row_name) if n == name]
+            max_w = max(t.width for t in pool)
+            max_h = max(t.height for t in pool)
+            scale_for_row[name] = min(cell_w / max_w, cell_h / max_h)
+    elif args.scale is not None:
+        scale_for_row = {name: args.scale for name, _, _ in rows}
+    else:
+        scale_row_names = set(args.scale_rows.split(",")) if args.scale_rows else None
+        scale_pool = [t for t, name in zip(trimmed, frame_row_name) if scale_row_names is None or name in scale_row_names]
+        if not scale_pool:
+            sys.exit(f"--scale-rows {args.scale_rows!r} matched none of the --row names given")
+        max_w = max(t.width for t in scale_pool)
+        max_h = max(t.height for t in scale_pool)
+        shared_scale = min(cell_w / max_w, cell_h / max_h)
+        scale_for_row = {name: shared_scale for name, _, _ in rows}
+
+    def place(t, name):
+        # scale_for_row[name] is a cap, not a mandate: a wide/tall dynamic
+        # pose (a full-stretch dash, a horizontal knockdown) can have a
+        # trimmed bounding box the standing-pose-derived cell size was never
+        # sized for, since cell size is locked to the entity's hitbox (see
+        # assets/sprites/README.md's cell-size table) — upscaling it would
+        # mean widening every draw call site's centering logic across the
+        # whole engine. Shrinking just this one frame a bit further to fit
+        # is the low-risk trade: a handful of fast action poses render
+        # slightly smaller than the row's established scale instead of
+        # clipping at the cell edge (paste() would otherwise silently crop
+        # symmetrically). With --independent-rows this rarely engages,
+        # since the row's own scale was already fit to its own frames.
+        row_scale = scale_for_row[name]
+        frame_scale = min(row_scale, cell_w / t.width, cell_h / t.height)
+        if frame_scale < row_scale:
+            print(f"[ingest] {name!r}: capped scale {row_scale:.3f} -> {frame_scale:.3f} to fit "
+                  f"{t.width}x{t.height} into {cell_w}x{cell_h} without clipping", file=sys.stderr)
+        new_w = max(1, round(t.width * frame_scale))
+        new_h = max(1, round(t.height * frame_scale))
         resized = t.resize((new_w, new_h), Image.NEAREST)
         canvas = Image.new("RGBA", (cell_w, cell_h), (0, 0, 0, 0))
         canvas.paste(resized, ((cell_w - new_w) // 2, cell_h - new_h), resized)
         return canvas
 
-    placed = [place(t) for t in trimmed]
+    placed = [place(t, name) for t, name in zip(trimmed, frame_row_name)]
 
     cols = max(count for _, count in row_frame_counts)
     sheet = Image.new("RGBA", (cols * cell_w, len(rows) * cell_h), (0, 0, 0, 0))
@@ -258,7 +305,8 @@ def main():
         }
 
     sheet.save(args.out)
-    print(f"Saved {args.out} ({sheet.width}x{sheet.height}), shared scale factor {scale:.3f}")
+    scale_summary = ", ".join(f"{name}={s:.3f}" for name, s in scale_for_row.items())
+    print(f"Saved {args.out} ({sheet.width}x{sheet.height}), scale factor(s): {scale_summary}")
     print("\nAdd/merge these entries into assets/sprites/manifest.json")
     print('(prefix each key with the entity name, e.g. "kage.idle"):\n')
     import json
