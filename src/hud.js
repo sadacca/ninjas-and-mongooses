@@ -9,18 +9,32 @@ import { SCREEN, SUPER, FEEL, CHARACTERS, HUD, SCORE, WORLD_SCALE } from './data
 import { drawSpriteRegion } from './gfx.js';
 import { KAGE_IDLE, RIKKI_IDLE } from './sprites.js';
 
-const PORTRAITS = { kage: KAGE_IDLE[0], rikki: RIKKI_IDLE[0] };
 const ACCENT = { 1: '#68c8f0', 2: '#f08030' };
 
 const PANEL_W = 34 * WORLD_SCALE;
-// Source crop, in the portrait sprite's own pixel space — KAGE_IDLE's
-// canvas is now genuinely 16*WORLD_SCALE wide (sprites.js builders scale
-// with WORLD_SCALE too, §4 Phase 5 Step 5), so this scales alongside it.
-// Destination draw size is the same 1:1 (always was, even before Step 5).
-const PORTRAIT_CROP_W = 16 * WORLD_SCALE;
-const PORTRAIT_CROP_H = 18 * WORLD_SCALE; // crops the legs off the 16x24 frame — a bust portrait
-const PORTRAIT_W = PORTRAIT_CROP_W;
-const PORTRAIT_H = PORTRAIT_CROP_H;
+// Destination draw size for every portrait, regardless of source crop —
+// drawSpriteRegion scales whatever source rect it's given to fit this box.
+const PORTRAIT_W = 16 * WORLD_SCALE;
+const PORTRAIT_H = 18 * WORLD_SCALE;
+
+// Per-character source crop, in that character's own idle-frame pixel
+// space — proportions vary too much across the roster to share one crop
+// rect (a tall biped's head sits top-left of its cell; a low, long
+// quadruped like Rikki sits bottom-anchored with its head off to one
+// side, so the same top-left crop that works for Kage grabs empty
+// transparent space for her). Add an entry here for each new character's
+// portrait rather than assuming the Kage rect generalizes.
+const PORTRAIT_SOURCE = {
+  // Kage's idle frame is tall enough that "top-left" already is a bust
+  // crop (crops the legs off, §3 Commit 25).
+  kage: { sprite: KAGE_IDLE[0], sx: 0, sy: 0, sw: 16 * WORLD_SCALE, sh: 18 * WORLD_SCALE },
+  // Rikki's idle content sits low and wide in its 66x90 cell (bottom
+  // -anchored quadruped, tail extending left) — measured directly against
+  // the shipped rikki.png rather than assumed: content bbox is roughly
+  // x=[3,63] y=[57,90], head at the right/top of that. This crop targets
+  // head+neck+shoulder, matching the mongoose reference art.
+  rikki: { sprite: RIKKI_IDLE[0], sx: 38, sy: 52, sw: 28, sh: 36 },
+};
 const FONT_SIZE = 8 * WORLD_SCALE; // canvas text doesn't scale with anything else automatically
 
 // Ghost bar lags behind real HP, draining toward it slowly so a big hit
@@ -101,12 +115,12 @@ function drawBar(ctx, x, y, w, h, pct, ghostPct, fillColor, ghostColor) {
 function drawPanel(ctx, player, playerNum, panelX) {
   const stats = CHARACTERS[player.charId];
   const accent = ACCENT[playerNum];
-  const portrait = PORTRAITS[player.charId];
+  const portrait = PORTRAIT_SOURCE[player.charId];
 
   ctx.strokeStyle = accent;
   ctx.lineWidth = 1;
   ctx.strokeRect(panelX - 1, 1, PORTRAIT_W + 1, PORTRAIT_H + 1);
-  drawSpriteRegion(ctx, portrait, 0, 0, PORTRAIT_CROP_W, PORTRAIT_CROP_H, panelX, 2 * WORLD_SCALE, PORTRAIT_W, PORTRAIT_H);
+  drawSpriteRegion(ctx, portrait.sprite, portrait.sx, portrait.sy, portrait.sw, portrait.sh, panelX, 2 * WORLD_SCALE, PORTRAIT_W, PORTRAIT_H);
   if (!player.alive) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(panelX, 2 * WORLD_SCALE, PORTRAIT_W, PORTRAIT_H);
