@@ -3,6 +3,7 @@
 
 import { getMaterialRamp } from './gfx.js';
 import { WORLD_SCALE } from './data.js';
+import { resolveFrames } from './assets.js';
 //
 // Humanoid frames below are built procedurally from rectangle "parts" rather
 // than typed pixel-by-pixel: paintRect() stamps parts into a color grid,
@@ -707,17 +708,25 @@ function buildFangBoss({
 
 const KAGE_BODY = { bodyColor: 'd', bodyDark: 'k', skin: 's', accent: 'r' };
 
-export const KAGE_IDLE = [
+// Pilot migration for the pixel-art transition (see
+// TODO_PIXEL_ART_TRANSITION.md): idle/walk are the reference case for how
+// every other animation gets migrated later. resolveFrames() looks for
+// manifest.json entries "kage.idle" / "kage.walk" and falls back to the
+// existing procedural build when they're absent — today, with no art
+// shipped yet, that fallback always fires and rendering is unchanged.
+const KAGE_FRAME_SIZE = { w: 18 * WORLD_SCALE, h: 26 * WORLD_SCALE };
+
+export const KAGE_IDLE = resolveFrames('kage.idle', KAGE_FRAME_SIZE, () => [
   buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'idle' }),
   buildHumanoid({ ...KAGE_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
-];
+]);
 
-export const KAGE_WALK = [
+export const KAGE_WALK = resolveFrames('kage.walk', KAGE_FRAME_SIZE, () => [
   buildHumanoid({ ...KAGE_BODY, legPhase: 1, armPose: 'walk' }),
   buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'walk' }),
   buildHumanoid({ ...KAGE_BODY, legPhase: 3, armPose: 'walk' }),
   buildHumanoid({ ...KAGE_BODY, legPhase: 2, armPose: 'walk' }),
-];
+]);
 
 export const KAGE_JUMP_RISE = buildHumanoid({ ...KAGE_BODY, legPhase: 1, armPose: 'idle' });
 export const KAGE_JUMP_FALL = buildHumanoid({ ...KAGE_BODY, legPhase: 3, armPose: 'idle' });

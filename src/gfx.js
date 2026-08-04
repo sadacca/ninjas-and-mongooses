@@ -118,50 +118,67 @@ export function decodeSprite(rows) {
   return off;
 }
 
-// Draws a decoded sprite at (x, y), optionally horizontally flipped.
+// A "sprite" is either the legacy string-grid format (decoded to a canvas
+// via decodeSprite/getCachedCanvas above) or an authored art frame from
+// assets.js: `{ image, sx, sy, sw, sh }`, a region of a loaded spritesheet
+// image. This resolves either shape to a common draw-source rect so every
+// helper below works unmodified regardless of which one a given sprite
+// export in sprites.js currently is — see assets.js for how that choice is
+// made per-animation.
+function getSpriteBox(sprite) {
+  if (Array.isArray(sprite)) {
+    const canvas = getCachedCanvas(sprite);
+    return { source: canvas, sx: 0, sy: 0, sw: canvas.width, sh: canvas.height };
+  }
+  return { source: sprite.image, sx: sprite.sx, sy: sprite.sy, sw: sprite.sw, sh: sprite.sh };
+}
+
+// Draws a sprite at (x, y), optionally horizontally flipped.
 // x/y are the top-left screen position, in integer pixels.
 export function drawSprite(ctx, sprite, x, y, flipX = false) {
-  const canvas = getCachedCanvas(sprite);
+  const { source, sx, sy, sw, sh } = getSpriteBox(sprite);
   const px = Math.round(x);
   const py = Math.round(y);
   if (!flipX) {
-    ctx.drawImage(canvas, px, py);
+    ctx.drawImage(source, sx, sy, sw, sh, px, py, sw, sh);
   } else {
     ctx.save();
-    ctx.translate(px + canvas.width, py);
+    ctx.translate(px + sw, py);
     ctx.scale(-1, 1);
-    ctx.drawImage(canvas, 0, 0);
+    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, sw, sh);
     ctx.restore();
   }
 }
 
-// Draws a region (sx, sy, sw, sh) of a decoded sprite scaled/positioned at
+// Draws a region (sx, sy, sw, sh) of a sprite scaled/positioned at
 // (dx, dy, dw, dh) — used to crop a bust portrait out of a full character
-// frame for the HUD (§3 Commit 25).
+// frame for the HUD (§3 Commit 25). sx/sy/sw/sh are relative to the
+// sprite's own frame, so this composes correctly with the frame's own
+// source rect when `sprite` is an authored art frame.
 export function drawSpriteRegion(ctx, sprite, sx, sy, sw, sh, dx, dy, dw, dh) {
-  const canvas = getCachedCanvas(sprite);
-  ctx.drawImage(canvas, sx, sy, sw, sh, Math.round(dx), Math.round(dy), dw, dh);
+  const box = getSpriteBox(sprite);
+  ctx.drawImage(box.source, box.sx + sx, box.sy + sy, sw, sh, Math.round(dx), Math.round(dy), dw, dh);
 }
 
 // Draws a sprite entirely as solid `color` (used for hit-flash).
 export function drawSpriteSilhouette(ctx, sprite, x, y, flipX, color) {
-  const canvas = getCachedCanvas(sprite);
+  const { source, sx, sy, sw, sh } = getSpriteBox(sprite);
   const px = Math.round(x);
   const py = Math.round(y);
   const off = document.createElement('canvas');
-  off.width = canvas.width;
-  off.height = canvas.height;
+  off.width = sw;
+  off.height = sh;
   const octx = off.getContext('2d');
-  octx.drawImage(canvas, 0, 0);
+  octx.drawImage(source, sx, sy, sw, sh, 0, 0, sw, sh);
   octx.globalCompositeOperation = 'source-in';
   octx.fillStyle = color;
-  octx.fillRect(0, 0, off.width, off.height);
+  octx.fillRect(0, 0, sw, sh);
 
   if (!flipX) {
     ctx.drawImage(off, px, py);
   } else {
     ctx.save();
-    ctx.translate(px + off.width, py);
+    ctx.translate(px + sw, py);
     ctx.scale(-1, 1);
     ctx.drawImage(off, 0, 0);
     ctx.restore();
