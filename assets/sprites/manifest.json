@@ -181,5 +181,91 @@
     "sheet": "assets/sprites/rikki2.png",
     "cell": { "w": 66, "h": 90 },
     "frames": [{ "col": 0, "row": 7 }]
+  },
+  "viperGrunt.idle": {
+    "sheet": "assets/sprites/viperGrunt.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [
+      { "col": 0, "row": 0 },
+      { "col": 1, "row": 0 }
+    ]
+  },
+  "viperGrunt.walk": {
+    "sheet": "assets/sprites/viperGrunt.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [
+      { "col": 0, "row": 1 },
+      { "col": 1, "row": 1 },
+      { "col": 2, "row": 1 },
+      { "col": 3, "row": 1 }
+    ]
+  },
+  "viperGrunt.windup": {
+    "sheet": "assets/sprites/viperGrunt.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 2 }]
+  },
+  "viperGrunt.attack": {
+    "sheet": "assets/sprites/viperGrunt.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 3 }]
+  },
+  "viperGrunt.hurt": {
+    "sheet": "assets/sprites/viperGrunt.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 4 }]
+  },
+  "viperGrunt.knockdown": {
+    "sheet": "assets/sprites/viperGrunt.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 5 }]
+  },
+  "viperGrunt.getup": {
+    "sheet": "assets/sprites/viperGrunt.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 6 }]
+  },
+  "sidewinder.idle": {
+    "sheet": "assets/sprites/sidewinder.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [
+      { "col": 0, "row": 0 },
+      { "col": 1, "row": 0 }
+    ]
+  },
+  "sidewinder.walk": {
+    "sheet": "assets/sprites/sidewinder.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [
+      { "col": 0, "row": 1 },
+      { "col": 1, "row": 1 },
+      { "col": 2, "row": 1 },
+      { "col": 3, "row": 1 }
+    ]
+  },
+  "sidewinder.windup": {
+    "sheet": "assets/sprites/sidewinder.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 2 }]
+  },
+  "sidewinder.attack": {
+    "sheet": "assets/sprites/sidewinder.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 3 }]
+  },
+  "sidewinder.hurt": {
+    "sheet": "assets/sprites/sidewinder.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 4 }]
+  },
+  "sidewinder.knockdown": {
+    "sheet": "assets/sprites/sidewinder.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 5 }]
+  },
+  "sidewinder.getup": {
+    "sheet": "assets/sprites/sidewinder.png",
+    "cell": { "w": 66, "h": 90 },
+    "frames": [{ "col": 0, "row": 6 }]
   }
 }

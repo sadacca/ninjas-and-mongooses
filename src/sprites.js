@@ -790,46 +790,48 @@ export const RIKKI_CAST = resolveFrame('rikki.cast', RIKKI_FRAME_SIZE, () => bui
 // --- Viper Grunt (Snake Army) — 16x24 --------------------------------------
 
 const GRUNT_BODY = { bodyColor: 'g', bodyDark: 'G', skin: 'G', accent: 'y' };
+const GRUNT_FRAME_SIZE = { w: 22 * WORLD_SCALE, h: 30 * WORLD_SCALE };
 
-export const GRUNT_IDLE = [
+export const GRUNT_IDLE = resolveFrames('viperGrunt.idle', GRUNT_FRAME_SIZE, () => [
   buildNaga({ ...GRUNT_BODY, legPhase: 0, armPose: 'idle' }),
   buildNaga({ ...GRUNT_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
-];
+]);
 
-export const GRUNT_WALK = [
+export const GRUNT_WALK = resolveFrames('viperGrunt.walk', GRUNT_FRAME_SIZE, () => [
   buildNaga({ ...GRUNT_BODY, legPhase: 1, armPose: 'walk' }),
   buildNaga({ ...GRUNT_BODY, legPhase: 2, armPose: 'walk' }),
   buildNaga({ ...GRUNT_BODY, legPhase: 3, armPose: 'walk' }),
   buildNaga({ ...GRUNT_BODY, legPhase: 2, armPose: 'walk' }),
-];
+]);
 
-export const GRUNT_WINDUP = buildNaga({ ...GRUNT_BODY, legPhase: 0, armPose: 'block' });
-export const GRUNT_ATTACK = buildNaga({ ...GRUNT_BODY, legPhase: 1, armPose: 'attack1' });
-export const GRUNT_HURT = buildNaga({ ...GRUNT_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
-export const GRUNT_KNOCKDOWN = buildNaga({ ...GRUNT_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
-export const GRUNT_GETUP = buildNaga({ ...GRUNT_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+export const GRUNT_WINDUP = resolveFrame('viperGrunt.windup', GRUNT_FRAME_SIZE, () => buildNaga({ ...GRUNT_BODY, legPhase: 0, armPose: 'block' }));
+export const GRUNT_ATTACK = resolveFrame('viperGrunt.attack', GRUNT_FRAME_SIZE, () => buildNaga({ ...GRUNT_BODY, legPhase: 1, armPose: 'attack1' }));
+export const GRUNT_HURT = resolveFrame('viperGrunt.hurt', GRUNT_FRAME_SIZE, () => buildNaga({ ...GRUNT_BODY, legPhase: 2, armPose: 'block', crouch: 1 }));
+export const GRUNT_KNOCKDOWN = resolveFrame('viperGrunt.knockdown', GRUNT_FRAME_SIZE, () => buildNaga({ ...GRUNT_BODY, legPhase: 0, armPose: 'idle', crouch: 3 }));
+export const GRUNT_GETUP = resolveFrame('viperGrunt.getup', GRUNT_FRAME_SIZE, () => buildNaga({ ...GRUNT_BODY, legPhase: 2, armPose: 'idle', crouch: 2 }));
 
 // --- Sidewinder (Snake Army) — 16x24, lean and fast ------------------------
 
 const SIDEWINDER_BODY = { bodyColor: 'y', bodyDark: 'o', skin: 'o', accent: 'k' };
+const SIDEWINDER_FRAME_SIZE = { w: 22 * WORLD_SCALE, h: 30 * WORLD_SCALE };
 
-export const SIDEWINDER_IDLE = [
+export const SIDEWINDER_IDLE = resolveFrames('sidewinder.idle', SIDEWINDER_FRAME_SIZE, () => [
   buildNaga({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'idle' }),
   buildNaga({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'idle', crouch: 1 }),
-];
+]);
 
-export const SIDEWINDER_WALK = [
+export const SIDEWINDER_WALK = resolveFrames('sidewinder.walk', SIDEWINDER_FRAME_SIZE, () => [
   buildNaga({ ...SIDEWINDER_BODY, legPhase: 1, armPose: 'walk' }),
   buildNaga({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'walk' }),
   buildNaga({ ...SIDEWINDER_BODY, legPhase: 3, armPose: 'walk' }),
   buildNaga({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'walk' }),
-];
+]);
 
-export const SIDEWINDER_WINDUP = buildNaga({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'block', crouch: 1 });
-export const SIDEWINDER_ATTACK = buildNaga({ ...SIDEWINDER_BODY, legPhase: 1, armPose: 'attack3' });
-export const SIDEWINDER_HURT = buildNaga({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'block', crouch: 1 });
-export const SIDEWINDER_KNOCKDOWN = buildNaga({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'idle', crouch: 3 });
-export const SIDEWINDER_GETUP = buildNaga({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'idle', crouch: 2 });
+export const SIDEWINDER_WINDUP = resolveFrame('sidewinder.windup', SIDEWINDER_FRAME_SIZE, () => buildNaga({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'block', crouch: 1 }));
+export const SIDEWINDER_ATTACK = resolveFrame('sidewinder.attack', SIDEWINDER_FRAME_SIZE, () => buildNaga({ ...SIDEWINDER_BODY, legPhase: 1, armPose: 'attack3' }));
+export const SIDEWINDER_HURT = resolveFrame('sidewinder.hurt', SIDEWINDER_FRAME_SIZE, () => buildNaga({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'block', crouch: 1 }));
+export const SIDEWINDER_KNOCKDOWN = resolveFrame('sidewinder.knockdown', SIDEWINDER_FRAME_SIZE, () => buildNaga({ ...SIDEWINDER_BODY, legPhase: 0, armPose: 'idle', crouch: 3 }));
+export const SIDEWINDER_GETUP = resolveFrame('sidewinder.getup', SIDEWINDER_FRAME_SIZE, () => buildNaga({ ...SIDEWINDER_BODY, legPhase: 2, armPose: 'idle', crouch: 2 }));
 
 // --- Constrictor (Snake Army) — 22x30, bulky and armored (Phase 2: unique
 // silhouette via buildConstrictorNaga, not the shared grunt rig) ----------

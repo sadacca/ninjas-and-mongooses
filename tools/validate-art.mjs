@@ -21,8 +21,9 @@ const MANIFEST_PATH = join(ROOT, 'assets/sprites/manifest.json');
 const EXPECTED_CELL = {
   kage: { w: 54, h: 78 },
   rikki: { w: 66, h: 90 },
-  grunt: { w: 66, h: 90 },
+  viperGrunt: { w: 66, h: 90 },
   sidewinder: { w: 66, h: 90 },
+  constrictor: { w: 66, h: 90 },
   spittingCobra: { w: 66, h: 90 },
   mambaNinja: { w: 66, h: 90 },
   twinVipers: { w: 66, h: 90 },

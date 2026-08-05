@@ -26,10 +26,18 @@ across animations instead of each frame being fit independently) and
 bottom-center-anchors each onto the target cell size — matching the
 anchor convention in assets/sprites/README.md.
 
-Usage — a --row is one animation: "name:y0,y1:x0,x1,x2,...,xN" (y0/y1 is
-the row's pixel span in the source image, and N+1 x boundaries delimit N
-frames within it). Multiple --row args stack top-to-bottom in the output
-grid, in the order given.
+Usage — a --row is one animation: "name:y0,y1:<x-bounds>" (y0/y1 is the
+row's pixel span in the source image). <x-bounds> has two forms:
+  - "x0,x1,x2,...,xN" — N+1 boundaries delimiting N *contiguous* frames
+    (each xi to xi+1), for poses drawn as one adjacent strip with no gap
+    between them, like a walk cycle.
+  - "x0-x1,x2-x3,..." — one explicit "start-end" pair per frame, for
+    sheets where each pose has its own margin/gap around it rather than
+    sitting flush against its neighbor (common on a labeled-cell mockup
+    sheet) — treating that as one contiguous strip would read across the
+    gap into the wrong frame or an empty margin.
+Multiple --row args stack top-to-bottom in the output grid, in the order
+given.
 
   python3 tools/ingest-reference-sheet.py \\
     --source assets/sprites/reference/kage-ninja-reference-sheet.png \\
@@ -38,12 +46,23 @@ grid, in the order given.
     --row "idle:99,195:15,176,344,511" \\
     --row "walk:222,316:15,93,176,259,344,426,511"
 
+  python3 tools/ingest-reference-sheet.py \\
+    --source assets/sprites/reference/viper-grunt-reference-sheet.jpg \\
+    --out assets/sprites/viperGrunt.png \\
+    --cell 66x90 --independent-rows \\
+    --row "idle:10,175:15-150,155-305" \\
+    --row "walk:190,390:35-130,168-260,297-385,418-510"
+
 Finding the boundary numbers for a new sheet: run --scan-row to find a
 row's top/bottom y, and --scan-cols to find x dividers within a known y
 range — both use the same "narrow, low-variance dark line = a border;
 wide/high-variance dark region = character silhouette" heuristic, printing
 candidates for you to sanity-check against the actual image rather than
-trusting blindly.
+trusting blindly. Only works for sheets with a drawn border/divider line
+between cells; for a gapped, borderless sheet (label + character on plain
+checkerboard, no box lines), estimate each frame's "x0-x1" pair visually
+instead — the flood-fill + largest-component cleanup in this script
+tolerates a generously-oversized crop, so err wide rather than tight.
 
   python3 tools/ingest-reference-sheet.py --source <sheet> --scan-row 195,330
   python3 tools/ingest-reference-sheet.py --source <sheet> --scan-cols 222,316
@@ -146,12 +165,30 @@ def clean_frame(im, rect):
 
 
 def parse_row(spec):
+    """Returns (name, (y0, y1), [(x0, x1), (x2, x3), ...]) — one (x0, x1)
+    pair per frame. Two x-boundary syntaxes are accepted:
+      - "x0,x1,x2,...,xN": N contiguous frames, each xi to xi+1 — for
+        adjacent poses with no gap between them (a walk cycle drawn as one
+        continuous strip).
+      - "x0-x1,x2-x3,...": explicit per-frame ranges, one "start-end" pair
+        per frame, each independent — for sheets where each pose has its
+        own gap around it and isn't safe to treat as one contiguous strip
+        (a contiguous read across the gap could span into the neighboring
+        pose or an empty margin instead of stopping at this frame's edge).
+    """
     name, y_range, x_bounds = spec.split(":")
     y0, y1 = (int(v) for v in y_range.split(","))
-    xs = [int(v) for v in x_bounds.split(",")]
-    if len(xs) < 2:
-        raise ValueError(f"--row {spec!r} needs at least 2 x boundaries (1 frame)")
-    return name, (y0, y1), xs
+    if "-" in x_bounds:
+        pairs = []
+        for part in x_bounds.split(","):
+            a, b = part.split("-")
+            pairs.append((int(a), int(b)))
+    else:
+        xs = [int(v) for v in x_bounds.split(",")]
+        if len(xs) < 2:
+            raise ValueError(f"--row {spec!r} needs at least 2 x boundaries (1 frame)")
+        pairs = list(zip(xs, xs[1:]))
+    return name, (y0, y1), pairs
 
 
 def scan_row(im, y_range):
@@ -183,7 +220,10 @@ def main():
     p.add_argument("--source", required=True, help="path to the raw reference sheet")
     p.add_argument("--out", help="output PNG path for the normalized grid sheet")
     p.add_argument("--cell", help="target cell size, e.g. 54x78 (must match the entity's hitbox — see assets/sprites/README.md)")
-    p.add_argument("--row", action="append", default=[], help='one animation row: "name:y0,y1:x0,x1,...,xN" (repeatable)')
+    p.add_argument("--row", action="append", default=[],
+                    help='one animation row: "name:y0,y1:x0,x1,...,xN" for N contiguous adjacent frames, or '
+                         '"name:y0,y1:x0-x1,x2-x3,..." for frames with gaps between them (a labeled-cell sheet '
+                         "where each pose has its own margin, not a continuous strip) — see the module docstring. Repeatable.")
     p.add_argument("--scale-rows", help="comma-separated row names to compute the shared scale factor from (default: all rows in this invocation). "
                                          "Use this when adding rows to an already-shipped sheet, e.g. --scale-rows idle,walk, so new poses "
                                          "(which may have a much larger/smaller trimmed bounding box, e.g. a stretched jump or lunging attack) "
@@ -228,8 +268,8 @@ def main():
     all_frames = []
     frame_row_name = []
     row_frame_counts = []
-    for name, y_range, xs in rows:
-        frames = [clean_frame(im, (x0, y_range[0], x1, y_range[1])) for x0, x1 in zip(xs, xs[1:])]
+    for name, y_range, x_pairs in rows:
+        frames = [clean_frame(im, (x0, y_range[0], x1, y_range[1])) for x0, x1 in x_pairs]
         all_frames.extend(frames)
         frame_row_name.extend([name] * len(frames))
         row_frame_counts.append((name, len(frames)))
@@ -244,7 +284,7 @@ def main():
 
     if args.independent_rows:
         scale_for_row = {}
-        for name, y_range, xs in rows:
+        for name, y_range, x_pairs in rows:
             pool = [t for t, n in zip(trimmed, frame_row_name) if n == name]
             max_w = max(t.width for t in pool)
             max_h = max(t.height for t in pool)

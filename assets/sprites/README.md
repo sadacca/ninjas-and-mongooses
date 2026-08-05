@@ -308,3 +308,53 @@ A second sheet's poses land in a second `<entity>2.png` file rather than
 appending to the original — `manifest.json` entries reference whichever
 sheet each pose actually lives in via their own `sheet` field, so an entity
 spanning multiple sheet files needs no special handling anywhere else.
+
+### Gapped, borderless sheets (no drawn cell lines)
+
+Every hero sheet so far had a drawn border around each cell — a thin
+rectangle, easy to find with `--scan-cols`. The Snake Army reference sheets
+don't: each pose is just a label and a character floating on open
+checkerboard, with real empty space between poses rather than a shared
+divider line. Reading that as one contiguous strip (the `x0,x1,x2,...,xN`
+syntax `--scan-cols` is built for) would cut across the gap into the wrong
+pose or a stretch of empty background instead of stopping at each frame's
+own edge.
+
+`--row` accepts a second x-bounds syntax for exactly this: `"x0-x1,x2-x3,
+..."` — one explicit `start-end` pair per frame, each independent, no
+assumption that frame N's right edge is frame N+1's left edge. `--scan-cols`
+doesn't help find these boundaries (there's no border line to detect), so
+measure by eye instead — crop wide, look at the result, narrow down. Err on
+the generous side: the border-flood-fill + largest-connected-component
+cleanup already in this script tolerates a crop with extra margin or a bit
+of a neighboring pose's stray pixels (they just won't be the *largest*
+component and get dropped), but it can't recover a pose that was cropped
+too tight and lost part of its own silhouette.
+
+Worked example — `viperGrunt.png`, from a sheet with 2 idle + 4 walking
+frames in one visual block, then windup/attack side by side, then hurt/
+knockdown/getup along the bottom, no borders anywhere:
+
+```
+python3 tools/ingest-reference-sheet.py \
+  --source assets/sprites/reference/viper-grunt-reference-sheet.jpg \
+  --out assets/sprites/viperGrunt.png \
+  --cell 66x90 \
+  --independent-rows \
+  --row "idle:10,175:15-150,155-305" \
+  --row "walk:190,390:35-130,168-260,297-385,418-510" \
+  --row "windup:175,385:640-798" \
+  --row "attack:175,385:798-1000" \
+  --row "hurt:350,550:40-172" \
+  --row "knockdown:350,550:298-504" \
+  --row "getup:350,550:530-668"
+```
+
+`--independent-rows` was the right scale mode here too (not `--scale-rows`
+or `--scale`) — this is a brand-new entity with no already-shipped sheet to
+lock to, and its 7 poses vary enough in silhouette (a standing idle vs. a
+flat knockdown) that sharing one scale across all of them would have
+either shrunk the standing poses or overflowed the prone ones. `sidewinder`
+came from a visually identical template and reused these exact boundaries
+unchanged — worth trying the same numbers first on a same-template sheet
+before re-measuring from scratch.

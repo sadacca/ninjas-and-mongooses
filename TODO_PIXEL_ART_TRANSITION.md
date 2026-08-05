@@ -6,10 +6,13 @@ on real hand-drawn art: all 16 of Kage's animations and all 15 of Rikki's,
 ingested from 4 reference sheets across 2 sessions (idle/walk/jump/attack/
 cast from each character's original sheet, then dash/dashAttack/
 jumpAttack/hurt/knockdown/getup/grab, plus Rikki's cast, from a second
-sheet each). Phase 5+ (the rest of the roster — Snake Army grunts and the
-4 bosses, none of which have any real art yet) is scoped but not started.
-The code scaffolding, proven across 32 manifest entries now, is ready to
-receive that work the same way — entity by entity, animation by animation,
+sheet each). Phase 5 (the rest of the roster) is underway: `viperGrunt` and
+`sidewinder` are both fully on real art too (46 manifest entries now), with
+`spittingCobra`/`mambaNinja` and the 4 bosses still to go. The code
+scaffolding, proven across two very different sheet styles now (bordered
+cells for the heroes, gapped borderless cells for the Snake Army — see
+Phase 5 below), is ready to receive the rest the same way — entity by
+entity, animation by animation,
 with zero risk to gameplay at every step — exactly as this pilot
 demonstrated across all 4 ingestion passes so far.
 
@@ -213,15 +216,23 @@ locked scale. **Kage and Rikki are now both at 100% real-art coverage**
 (16/16 and 15/15 animations) — no ordering dependency, no remaining gap,
 for either hero.
 
-### Phase 5 — Snake Army grunts & bosses migration — NOT STARTED
-**LOE: M.** Same pattern applied to `viperGrunt`/`sidewinder`/
-`spittingCobra`/`mambaNinja` (shared `buildNaga()` rig, so likely a shared
-sheet with per-grunt color variants) and the 4 bosses
-(`fang`/`twinVipers`/`nagaPriestess`/`generalOuroboros`, each on its own
-sheet given the bespoke boss geometry from Phase 2 of
-`TODO_GRAPHICS_ENHANCEMENT.md`). Add each boss's multi-pose attacks
-(anticipation/strike/recoil, already real frame arrays in code) to the
-manifest as 3-cell entries, same as any other multi-frame animation.
+### Phase 5 — Snake Army grunts & bosses migration — IN PROGRESS
+**LOE: M.** `viperGrunt` and `sidewinder` are done — 7/7 animations each
+(`idle`, `walk`, `windup`, `attack`, `hurt`, `knockdown`, `getup`),
+ingested from individual reference sheets (`assets/sprites/viperGrunt.png`,
+`sidewinder.png`), verified rendering correctly in a live Stage 1 wave.
+Both grunts turned out to need the ingest tool's new gapped-frame syntax
+(see "Ingesting a reference-style sheet" in `assets/sprites/README.md`) —
+unlike the hero sheets, these have no drawn border between cells, just
+labeled poses floating on open checkerboard with real gaps between them,
+so the frames aren't safe to read as one contiguous strip. Remaining:
+`spittingCobra`/`mambaNinja` (same pattern, expect the same gapped-frame
+syntax) and the 4 bosses (`fang`/`twinVipers`/`nagaPriestess`/
+`generalOuroboros`, each on its own sheet given the bespoke boss geometry
+from Phase 2 of `TODO_GRAPHICS_ENHANCEMENT.md`). Add each boss's
+multi-pose attacks (anticipation/strike/recoil, already real frame arrays
+in code) to the manifest as 3-cell entries, same as any other multi-frame
+animation.
 
 ### Phase 6 — Environment/tile art migration — NOT STARTED
 **LOE: S-M.** The 36 hand-typed stage tile/prop constants (`FLOOR_TILE`,
